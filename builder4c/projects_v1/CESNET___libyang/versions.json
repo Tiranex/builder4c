@@ -1,0 +1,36 @@
+{
+  "_comment": "Versiones para el escenario cross-version. El id es el numero del bug en el bugs_list_new.json de Defects4C (ordenado por fecha) y el commit es su commit_after. Los bugs 1-7 no se usan: 1-5 son libyang 1.x y el primer libyang 2 (no existen los ficheros mutados ni tests/utests) y en el 6 solo existen 5 de los 17 ficheros. La opcion de CMake de los tests paso de ENABLE_BUILD_TESTS a ENABLE_TESTS entre el bug 9 y el 10.",
+  "versions": [
+    {
+      "id": "8",
+      "commit": "350a6bf69e03d19fe996cba992b49556ae2ce8ab",
+      "date": "2021-05-25",
+      "label": "Defects4C bug 8 (commit_after)",
+      "source": "defects4c"
+    },
+    {
+      "id": "10",
+      "commit": "f128972045a5d4a36854ddc0a75d99803ff81f6d",
+      "date": "2022-01-24",
+      "label": "Defects4C bug 10 (commit_after)",
+      "source": "defects4c",
+      "overrides": {"cmake_flags": ["-DENABLE_TESTS=ON", "-DENABLE_VALGRIND_TESTS=OFF"]}
+    },
+    {
+      "id": "13",
+      "commit": "140ede9c075c604632a87ee3bf0e881fb485d0e7",
+      "date": "2022-05-10",
+      "label": "Defects4C bug 13 (commit_after)",
+      "source": "defects4c",
+      "overrides": {"cmake_flags": ["-DENABLE_TESTS=ON", "-DENABLE_VALGRIND_TESTS=OFF"]}
+    },
+    {
+      "id": "15",
+      "commit": "ea0f96cf45deed39fb98b28f30d0acdc304db243",
+      "date": "2022-12-20",
+      "label": "Defects4C bug 15 (commit_after)",
+      "source": "defects4c",
+      "overrides": {"cmake_flags": ["-DENABLE_TESTS=ON", "-DENABLE_VALGRIND_TESTS=OFF"]}
+    }
+  ]
+}

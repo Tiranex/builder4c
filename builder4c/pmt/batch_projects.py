@@ -10,7 +10,14 @@ Por cada proyecto con project.json:
      compile_commands.json para asegurar que forman parte del build)
   6. pmt.mutation_runner con presupuestos (max mutantes, deadline global,
      presupuesto por mutante) -> raw estilo Major
-  7. pmt.build_dataset -> [Proyecto]_1_results.csv + _test_map.csv
+  7. pmt.build_dataset -> [Proyecto]_[version]_results.csv + _test_map.csv
+
+Versiones (escenario cross-version): `projects_v1/<p>/versions.json` lista
+commits del proyecto con un id de version (ver `load_versions`). Con
+`--version ID` (repetible) o `--all-versions` se procesa cada version en su
+propio directorio de trabajo (`<work>/<p>@<id>`) y su salida va a
+`<out>/<P>_<id>/`. Sin esas opciones se procesa el commit de project.json
+como version 1 (comportamiento original).
 
 El estado va quedando en <out>/progress.log (una linea por evento) y el
 resultado final en <out>/report.json y <out>/report.md.
@@ -18,6 +25,8 @@ resultado final en <out>/report.json y <out>/report.md.
 Uso (desde builder4c/, dentro de WSL/Linux):
   python3 -m pmt.batch_projects --projects projects_v1 \
       --work ~/pmt_batch --out out_batch
+  python3 -m pmt.batch_projects --projects projects_v1 --work ~/pmt_batch \
+      --out out_versions --only CESNET___libyang --all-versions
 """
 
 import argparse
@@ -83,9 +92,61 @@ SRC_EXTS = (".cpp", ".cc", ".cxx", ".c")
 HDR_EXTS = (".hpp", ".hh", ".h", ".ipp")
 
 
+VERSION_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
+COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def load_versions(project_dir: Path) -> List[dict]:
+    """Lee `versions.json` del proyecto:
+
+      {"versions": [{"id": "8", "commit": "<sha completo>", "date": "...",
+                     "label": "...", "source": "defects4c|release|commit",
+                     "overrides": {...}}]}
+
+    `overrides` sustituye claves de pmt_overrides.json solo en esa version
+    (p. ej. `cmake_flags` cuando una opcion de CMake cambia de nombre).
+    Devuelve [] si no hay fichero; ValueError si el contenido no es valido."""
+    path = project_dir / "versions.json"
+    if not path.is_file():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    versions = data.get("versions") if isinstance(data, dict) else None
+    if not isinstance(versions, list):
+        raise ValueError(f"{path}: falta la lista 'versions'")
+    seen = set()
+    for v in versions:
+        vid = str(v.get("id", ""))
+        if not VERSION_ID_RE.match(vid):
+            raise ValueError(f"{path}: id de version no valido: {vid!r}")
+        if vid in seen:
+            raise ValueError(f"{path}: id de version repetido: {vid}")
+        seen.add(vid)
+        if not COMMIT_RE.match(str(v.get("commit", ""))):
+            raise ValueError(f"{path}: version {vid}: commit debe ser un SHA "
+                             f"completo de 40 caracteres")
+        if not isinstance(v.get("overrides", {}), dict):
+            raise ValueError(f"{path}: version {vid}: overrides debe ser un objeto")
+        v["id"] = vid
+    return versions
+
+
+def select_versions(versions: List[dict], requested: List[str],
+                    all_versions: bool) -> Tuple[List[Optional[dict]], List[str]]:
+    """Versiones a procesar y ids pedidos que no existen. Sin `requested` ni
+    `all_versions` devuelve [None]: el commit de project.json como version 1."""
+    if all_versions:
+        return list(versions), []
+    if not requested:
+        return [None], []
+    by_id = {v["id"]: v for v in versions}
+    return ([by_id[r] for r in requested if r in by_id],
+            [r for r in requested if r not in by_id])
+
+
 @dataclass
 class ProjectResult:
     project: str
+    version: str = "1"
     stage: str = "inicio"       # ultima fase alcanzada
     ok: bool = False
     detail: str = ""
@@ -132,6 +193,24 @@ def clone_project(repo_url: str, commit: str, repo_dir: Path,
                 run(["git", "checkout", "--", "."], repo_dir, 120)
                 progress.log("  clone: restaurados ficheros modificados: "
                              + " ".join(l.split()[-1] for l in restored.splitlines())[:200])
+            current = head.stdout.strip()
+            if commit and not current.startswith(commit):
+                # el checkout esta en otro commit: reutilizarlo tal cual
+                # mutaria una version distinta de la pedida
+                progress.log(f"  clone: checkout en {current[:10]}, "
+                             f"se cambia a {commit[:10]}")
+                try:
+                    for cmd in (["git", "fetch", "-q", "--depth", "1", "origin", commit],
+                                ["git", "checkout", "-q", "-f", "FETCH_HEAD"],
+                                ["git", "clean", "-ffdq"]):
+                        r = run(cmd, repo_dir, timeout)
+                        if r.returncode != 0:
+                            return False, f"{' '.join(cmd[:3])}: {r.stderr.strip()[:200]}"
+                    run(["git", "submodule", "update", "--init", "--recursive",
+                         "--depth", "1"], repo_dir, timeout)
+                except subprocess.TimeoutExpired:
+                    return False, "timeout cambiando de commit"
+                return True, "cambiado de commit"
             progress.log(f"  clone: reutilizando checkout existente")
             return True, "reutilizado"
         # clone anterior a medias (fetch fallido): se rehace desde cero
@@ -257,9 +336,13 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
                     out_root: Path, pmt_cwd: Path, progress: Progress,
                     budget_s: int = 0,
                     max_mutants: int = MAX_MUTANTS,
-                    smoke: bool = False) -> ProjectResult:
+                    smoke: bool = False,
+                    version: Optional[dict] = None) -> ProjectResult:
+    """Procesa un proyecto en una version. `version` es una entrada de
+    versions.json; con None se usa el commit de project.json como version 1."""
     t0 = time.time()
-    result = ProjectResult(project=name)
+    vid = version["id"] if version else "1"
+    result = ProjectResult(project=name, version=vid)
     short = name.split("___")[-1]
 
     def left() -> float:
@@ -283,6 +366,12 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     overrides = {}
     if overrides_file.is_file():
         overrides = json.loads(overrides_file.read_text(encoding="utf-8"))
+    if version:
+        commit = version["commit"]
+        overrides = {**overrides, **version.get("overrides", {})}
+        progress.log(f"  version {vid}: {version.get('label', '')} "
+                     f"({version.get('date', '')}) commit {commit}")
+    if overrides:
         progress.log(f"  overrides: {overrides}")
     build_flags += [f for f in overrides.get("cmake_flags", [])
                     if f.startswith("-D")]
@@ -321,10 +410,12 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
             out.append(f"-DCMAKE_CXX_FLAGS={cxx}")
         return out
 
-    work = work_root / name
+    # cada version tiene su checkout y sus builds: cambiar de commit en el
+    # mismo directorio obligaria a recompilar todo y mezclaria artefactos
+    work = work_root / (f"{name}@{vid}" if version else name)
     repo_dir = work / "repo"
     build_dir = work / "build"
-    out_dir = out_root / f"{short}_1"
+    out_dir = out_root / f"{short}_{vid}"
     raw_dir = out_dir / "raw"
 
     # 1. clone
@@ -414,6 +505,9 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
         return result
     result.sources = sources
     progress.log(f"  fuentes a mutar: {sources}")
+    missing = [s for s in overrides.get("sources") or [] if s not in sources]
+    if missing:
+        progress.log(f"  fuentes que no existen en este commit (se omiten): {missing}")
 
     # 5b. build instrumentado para cobertura (gcov). Si falla, se sigue sin
     # cobertura (covMap asumira que todos los tests cubren todo).
@@ -458,7 +552,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     result.stage = "mutacion"
     mutation_config = {
         "project": short,
-        "version": "1",
+        "version": vid,
         "sources": sources,
         "build_cmd": f"ninja -C {build_dir}",
         "list_tests_cmd":
@@ -488,6 +582,11 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
             "repo_url": repo_url,
             "commit": result.commit,
             "commit_pinned": bool(commit),
+            "version": vid,
+            "version_label": (version or {}).get("label", ""),
+            "version_date": (version or {}).get("date", ""),
+            "version_source": (version or {}).get("source", "project.json"),
+            "work_dir": work.name,
         },
     }
     if coverage_cfg:
@@ -539,14 +638,14 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     result.stage = "dataset"
     proc = subprocess.run(
         [sys.executable, "-m", "pmt.build_dataset",
-         "--input", str(raw_dir), "--project", short, "--version", "1",
+         "--input", str(raw_dir), "--project", short, "--version", vid,
          "--language", "cpp", "--src-root", str(repo_dir),
          "--keep-missing-source", "--out", str(out_dir)],
         cwd=pmt_cwd, capture_output=True, text=True, timeout=600)
     if proc.returncode != 0:
         result.detail = f"build_dataset fallo: {proc.stderr[-300:]}"
         return result
-    results_csv = out_dir / f"{short}_1_results.csv"
+    results_csv = out_dir / f"{short}_{vid}_results.csv"
     result.rows = results_csv.read_text(
         encoding="utf-8", errors="replace").count("\n") - 1
     if result.mutants == 0 or result.rows <= 0:
@@ -561,34 +660,34 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
 
 def write_report(results: List[ProjectResult], out_root: Path) -> None:
     # fusion con el reporte previo (relanzar con --only no borra el resto)
-    previous = {}
+    # (las entradas son por proyecto y version; los reportes antiguos, sin
+    # campo version, cuentan como version 1)
+    previous: Dict[Tuple[str, str], ProjectResult] = {}
     report_json = out_root / "report.json"
     if report_json.is_file():
         try:
             for entry in json.loads(report_json.read_text(encoding="utf-8")):
-                previous[entry["project"]] = ProjectResult(**entry)
+                r = ProjectResult(**entry)
+                previous[(r.project, r.version)] = r
         except (json.JSONDecodeError, TypeError):
             previous = {}
-    merged = list(previous.values())
     for r in results:
-        if r.project in previous:
-            merged[merged.index(previous[r.project])] = r
-        else:
-            merged.append(r)
-    results = merged
+        previous[(r.project, r.version)] = r
+    results = list(previous.values())
     data = [vars(r) for r in results]
     (out_root / "report.json").write_text(
         json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     lines = ["# Reporte batch PMT — projects_v1", "",
-             "| Proyecto | Estado | Fase | Commit | Tests | Mutantes | Cubiertos | "
-             "Muertos | Vivos | Filas | Detalle |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| Proyecto | Version | Estado | Fase | Commit | Tests | Mutantes | Cubiertos | "
+             "Muertos | Vivos | Filas | Horas | Detalle |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         estado = "OK" if r.ok else "FALLO"
         lines.append(
-            f"| {r.project} | {estado} | {r.stage} | {(r.commit or '')[:10]} "
+            f"| {r.project} | {r.version} | {estado} | {r.stage} | {(r.commit or '')[:10]} "
             f"| {r.tests} | {r.mutants} "
             f"| {r.covered} | {r.killed} | {r.live} | {r.rows} "
+            f"| {r.seconds / 3600:.1f} "
             f"| {' '.join(r.detail.split())[:120].replace('|', '/')} |")
     (out_root / "report.md").write_text("\n".join(lines) + "\n",
                                         encoding="utf-8")
@@ -610,6 +709,11 @@ def main(argv=None) -> int:
     parser.add_argument("--smoke", action="store_true",
                         help="prueba de humo: recorre todo el pipeline con "
                              "10 tests, 5 mutantes y 40 tests de cobertura")
+    parser.add_argument("--version", action="append", default=[], dest="versions",
+                        metavar="ID",
+                        help="procesar esta version de versions.json (repetible)")
+    parser.add_argument("--all-versions", action="store_true",
+                        help="procesar todas las versiones de versions.json")
     args = parser.parse_args(argv)
 
     projects_dir = Path(args.projects).resolve()
@@ -627,26 +731,50 @@ def main(argv=None) -> int:
     if args.only:
         names = [n for n in names if n in args.only]
 
+    # trabajos (proyecto, version); los errores de versions.json o los ids
+    # pedidos que no existen quedan como fallos en el reporte
+    jobs: List[Tuple[str, Optional[dict]]] = []
     results: List[ProjectResult] = []
-    for i, name in enumerate(names, 1):
-        progress.log(f"=== [{i}/{len(names)}] {name} ===")
+    for name in names:
+        try:
+            versions = load_versions(projects_dir / name)
+        except (ValueError, json.JSONDecodeError) as exc:
+            results.append(ProjectResult(project=name, stage="versiones",
+                                         detail=str(exc)[:300]))
+            continue
+        chosen, unknown = select_versions(versions, args.versions,
+                                          args.all_versions)
+        for vid in unknown:
+            results.append(ProjectResult(project=name, version=vid, stage="versiones",
+                                         detail="version inexistente en versions.json"))
+        jobs.extend((name, v) for v in chosen)
+    for r in results:
+        progress.log(f"=== {r.project}@{r.version}: FALLO en {r.stage} ({r.detail}) ===")
+
+    for i, (name, version) in enumerate(jobs, 1):
+        label = f"{name}@{version['id']}" if version else name
+        progress.log(f"=== [{i}/{len(jobs)}] {label} ===")
+        t_job = time.time()
         try:
             result = process_project(name, projects_dir, work_root, out_root,
                                      pmt_cwd, progress,
                                      budget_s=args.project_budget,
                                      max_mutants=args.max_mutants,
-                                     smoke=args.smoke)
+                                     smoke=args.smoke, version=version)
         except Exception as exc:  # noqa: BLE001 - el batch debe continuar
-            result = ProjectResult(project=name, stage="excepcion",
-                                   detail=repr(exc)[:300])
-        result.seconds = result.seconds or 0.0
+            result = ProjectResult(project=name,
+                                   version=version["id"] if version else "1",
+                                   stage="excepcion", detail=repr(exc)[:300])
+        result.seconds = result.seconds or (time.time() - t_job)
         results.append(result)
         estado = "OK" if result.ok else f"FALLO en {result.stage}"
-        progress.log(f"=== {name}: {estado} ({result.detail[:150]}) ===")
+        progress.log(f"=== {label}: {estado} ({result.detail[:150]}) ===")
         write_report(results, out_root)  # reporte incremental
+    if not jobs:
+        write_report(results, out_root)
 
     progress.log("BATCH TERMINADO: " +
-                 f"{sum(1 for r in results if r.ok)}/{len(results)} proyectos OK")
+                 f"{sum(1 for r in results if r.ok)}/{len(results)} trabajos OK")
     return 0
 
 

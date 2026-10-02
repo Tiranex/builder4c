@@ -166,7 +166,8 @@ docker logs -f pmt-batch                    # idem, desde el contenedor
 - Clones y builds van a un volumen Docker (`pmt_work`, rápido; se reutiliza
   entre ejecuciones y se borra con `docker volume rm pmt_work`).
 - Los resultados se escriben en `builder4c/out_batch_docker/` (bind mount):
-  `<Proyecto>_1/`, `report.md`, `report.json`, `progress.log`.
+  `<Proyecto>_<version>/` (`_1` sin versiones), `report.md`, `report.json`,
+  `progress.log`.
 - `docker rm -f pmt-batch` detiene el batch; relanzar reutiliza los checkouts.
 - La imagen fija `http.version=HTTP/1.1` en git: con HTTP/2, git dentro de
   Docker Desktop falla con `expected flush after ref listing`.
@@ -230,8 +231,34 @@ proyecto (tienen prioridad sobre `--max-mutants` y los valores por defecto):
   presupuesto y se pierdan los kills `TIME`.
 
 Ejemplos completos en `projects_v1/{awslabs___aws-c-common,CESNET___libyang,
-catchorg___Catch2}/pmt_overrides.json` y plan de ejecución en
-`HANDOFF_ampliacion_3_proyectos.md`. `--smoke` recorre todo el pipeline con
+catchorg___Catch2}/pmt_overrides.json`. `--smoke` recorre todo el pipeline con
 límites mínimos para probar la configuración antes de la tanda larga.
 Con varios contenedores en paralelo, usar `NAME=` y `OUT=` distintos:
 `NAME=pmt-aws OUT=out_run3_aws ./docker/run_batch.sh --only awslabs___aws-c-common`.
+
+## 11. Varias versiones por proyecto (`versions.json`)
+
+Para el escenario cross-version (entrenar con unas versiones de un proyecto
+y evaluar en otra), `projects_v1/<proyecto>/versions.json` lista sus
+versiones: `id`, `commit` (SHA completo), `date`, `label`, `source` y,
+opcionalmente, `overrides` que sustituyen claves de `pmt_overrides.json`
+solo en esa versión. Hay versiones definidas para:
+
+| Proyecto | Versiones (id → commit) |
+|---|---|
+| `CESNET___libyang` | bugs 8, 10, 13 y 15 de Defects4C (`commit_after`, 2021-05 → 2022-12) |
+| `awslabs___aws-c-common` | 1 v0.9.0, 2 v0.10.0, 3 v0.12.0, 4 commit de project.json, 5 v1.0.0 |
+| `catchorg___Catch2` | 1 v3.1.0, 2 v3.4.0, 3 v3.7.0, 4 v3.10.0, 5 commit de project.json |
+
+```bash
+# prueba de humo de todas las versiones (un contenedor por proyecto)
+NAME=pmt-vs-ly OUT=out_smoke_ver_ly ./docker/run_batch.sh     --only CESNET___libyang --all-versions --smoke
+# ejecucion completa de algunas versiones
+NAME=pmt-v-ly OUT=out_ver_ly ./docker/run_batch.sh     --only CESNET___libyang --version 8 --version 10
+```
+
+Cada versión tiene su checkout y sus builds en `/pmt_work/<proyecto>@<id>/`
+y su salida en `<OUT>/<Proyecto>_<id>/`. `pmt.merge_datasets` y
+`pmt.publish_dataset` recogen todas las versiones; los CSV concatenados
+anteponen las columnas `Project,Version` (los CSV de cada versión mantienen
+el esquema exacto del dataset Java). Detalles en `pmt/README.md`.

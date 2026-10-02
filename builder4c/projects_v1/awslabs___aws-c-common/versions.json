@@ -1,0 +1,15 @@
+{
+  "_comment": "Versiones para el escenario cross-version. Defects4C solo tiene un bug de aws-c-common (2018-09, donde existen 7 de los 15 ficheros mutados), asi que se usan releases separadas en el tiempo; el id es correlativo por fecha. En v0.9.0 no existe source/cbor.c (se omite en esa version).",
+  "versions": [
+    {"id": "1", "commit": "5c736d5c39a7e7ce8b5feb88d051084b41a8c7ea", "date": "2023-07-18",
+     "label": "v0.9.0", "source": "release"},
+    {"id": "2", "commit": "f41b772f0de9454a4e7a65750b58c2379533bbf1", "date": "2024-10-23",
+     "label": "v0.10.0", "source": "release"},
+    {"id": "3", "commit": "7fb0071ab88182bffcc18a4a09bdb4dd2a5751d8", "date": "2025-03-13",
+     "label": "v0.12.0", "source": "release"},
+    {"id": "4", "commit": "192ab0d6ce3b05778117e0a22aa84c543c96257b", "date": "2025-10-28",
+     "label": "main 2025-10-28 (commit de project.json)", "source": "commit"},
+    {"id": "5", "commit": "3d274e1af954592b344a33fdf042af37b936f3d5", "date": "2026-08-25",
+     "label": "v1.0.0", "source": "release"}
+  ]
+}

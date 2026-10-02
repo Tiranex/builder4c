@@ -191,6 +191,22 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       (`--project-budget 3600`), zstd con `ctest_timeout` alto en
       `pmt_overrides.json`, y los proyectos grandes con `--only`.
 - [ ] Integración opcional con mull (`mull-runner`) como motor alternativo.
+- [x] **Varias versiones por proyecto (cross-version, 2026-10-02)**:
+      `projects_v1/<p>/versions.json` (id, commit, fecha, etiqueta,
+      overrides por versión) para libyang (bugs 8/10/13/15 de Defects4C;
+      1–7 no sirven: libyang 1.x o faltan los ficheros), aws-c-common
+      (v0.9.0, v0.10.0, v0.12.0, commit actual, v1.0.0) y Catch2 (v3.1.0,
+      v3.4.0, v3.7.0, v3.10.0, commit actual). `batch_projects --version ID
+      / --all-versions`: checkout y builds por versión en
+      `/pmt_work/<p>@<id>`, salida `<P>_<id>/`; corregido que al reutilizar
+      un checkout no se cambiaba al commit pedido. `merge_datasets` /
+      `publish_dataset` recogen todas las versiones (concatenados con
+      `Project,Version` delante). Probado con `--smoke` en las 14 versiones
+      + `verify_dataset --replay 2` (todas OK) + `publish_dataset` de prueba
+      (`out_smoke_ver_*`, `out_smoke_pub`). Catch2 v3.1.0 necesita
+      `-include cstdint` con GCC 13 (override de esa versión).
+- [ ] Ejecución completa de las versiones (~9–11 h de reloj con 3
+      contenedores) y verificación/publicación.
 
 ## Resultados de la demo (Demo_1)
 

@@ -47,6 +47,15 @@ python3 -m pmt.verify_dataset --projects projects_v1 --replay 20     --project-d
 python3 -m pmt.publish_dataset --dest ../dataset --work /pmt_work     --run out_run3_aws --run out_run3_ly --run out_run3_catch
 ```
 
+Varias versiones por proyecto (escenario cross-version): cada proyecto con
+`projects_v1/<p>/versions.json` (hoy libyang, aws-c-common y Catch2) se
+procesa por versión con `--all-versions` o `--version ID`, y cada versión
+sale en `<OUT>/<P>_<id>/` (ver `builder4c/GUIA_UBUNTU.md` §11):
+
+```bash
+NAME=pmt-v-ly OUT=out_ver_ly ./docker/run_batch.sh --only CESNET___libyang --all-versions
+```
+
 Para otros proyectos: `--project-budget` limita los segundos totales por
 proyecto (clone + build + cobertura + mutación) y `--max-mutants` el número
 de mutantes; los `pmt_overrides.json` de cada proyecto tienen prioridad

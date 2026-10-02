@@ -97,11 +97,13 @@ todas las columnas derivables coinciden al 100 %. Diferencias documentadas:
   muestreo uniforme de candidatos hasta `--max-mutants`)
 - `batch_projects.py` — batch sobre `projects_v1` (CMake/ctest + build
   instrumentado para cobertura; `--only`, `--project-budget`,
-  `--max-mutants`); ver `../GUIA_UBUNTU.md` y `../docker/`
-- `merge_datasets.py` — concatena los `<Proyecto>_1_results.csv` /
+  `--max-mutants`, `--version`/`--all-versions`); ver `../GUIA_UBUNTU.md`
+  y `../docker/`
+- `merge_datasets.py` — concatena los `<Proyecto>_<v>_results.csv` /
   `_test_map.csv` / `_test_sources.csv` del batch en `pmt_dataset_results.csv`
-  / `pmt_dataset_test_map.csv` / `pmt_dataset_test_sources.csv` y reune los
-  `_meta.json` (commit por proyecto) en `pmt_dataset_meta.json`
+  / `pmt_dataset_test_map.csv` / `pmt_dataset_test_sources.csv`, anteponiendo
+  las columnas `Project,Version`, y reune los `_meta.json` (commit por
+  version) en `pmt_dataset_meta.json`
 - `test_source_map.py` — enlace test de ctest → codigo del caso de prueba
   (ver siguiente seccion)
 - `validate_reference.py` — verificacion contra el dataset Java publicado
@@ -190,6 +192,40 @@ mutante: `mutants.log`, como en Major, solo guarda la linea) y procesa los
 mutantes muestreados en orden aleatorio determinista cuando hay deadline,
 para que un corte por tiempo no deje fuera los ultimos ficheros.
 
+## Varias versiones por proyecto (cross-version)
+
+`projects_v1/<p>/versions.json` lista los commits de un proyecto que forman
+sus versiones:
+
+```json
+{"versions": [
+  {"id": "8", "commit": "<sha de 40>", "date": "2021-05-25",
+   "label": "Defects4C bug 8 (commit_after)", "source": "defects4c",
+   "overrides": {"cmake_flags": ["-DENABLE_BUILD_TESTS=ON"]}}
+]}
+```
+
+- `id`: version del dataset (`<P>_<id>_results.csv`, como `Csv_1` en
+  Defects4J). En libyang es el numero de bug de Defects4C (orden por fecha);
+  en aws-c-common y Catch2, que no tienen bugs suficientes en Defects4C, un
+  numero correlativo por fecha sobre releases.
+- `overrides`: claves de `pmt_overrides.json` que cambian solo en esa
+  version (p. ej. libyang renombro `ENABLE_BUILD_TESTS` a `ENABLE_TESTS`).
+- Se mutan los mismos `sources` en todas las versiones; los que aun no
+  existen en un commit se omiten en esa version (queda en `progress.log`).
+
+```bash
+./docker/run_batch.sh --only CESNET___libyang --all-versions     # todas
+./docker/run_batch.sh --only CESNET___libyang --version 8 --version 10
+```
+
+Cada version usa su propio directorio de trabajo (`<work>/<p>@<id>/repo`,
+`build`, `build-cov`) y su salida va a `<out>/<P>_<id>/`; `meta.json` guarda
+`version`, `version_label`, `version_date`, `version_source` y `work_dir`.
+Sin `--version`/`--all-versions` se procesa el commit de `project.json`
+como version 1. Al reutilizar un checkout que esta en otro commit, el batch
+hace `fetch` + `checkout` del commit pedido (antes lo reutilizaba tal cual).
+
 ## Verificacion del dataset (`verify_dataset.py`)
 
 ```bash
@@ -200,7 +236,8 @@ python3 -m pmt.verify_dataset --projects projects_v1 --replay 25     --project-d
   y del fuente en el commit (Status/Label/Killing/Passing/Tests contra
   killMap/covMap, SrcMethodKey, MutSrcLineNo, Body, SrcLines, Before/After,
   BeforePMT/AfterPMT, tests existentes, test_sources con fichero/linea
-  validos, commit = `commit_hash` de `project.json`).
+  validos, commit = el de su version en `versions.json` o, sin version,
+  `commit_hash` de `project.json`).
 - **Dinamica** (`--replay N`, dentro del contenedor): reaplica N mutantes
   `KILLED` y N `SURVIVED` en sus offsets exactos, recompila y reejecuta sus
   tests: los `KILLED` deben volver a fallar y los `SURVIVED` pasar.

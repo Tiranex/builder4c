@@ -1,0 +1,16 @@
+{
+  "_comment": "Versiones para el escenario cross-version. Catch2 no esta en Defects4C: se usan releases de Catch2 v3 separadas en el tiempo (v2 es otra base de codigo, single-header); el id es correlativo por fecha. En v3.1.0 y v3.4.0 no existe src/catch2/reporters/catch_reporter_json.cpp (se omite en esas versiones). v3.1.0 usa std::uint64_t sin incluir <cstdint>, que GCC 13 ya no arrastra: se fuerza con -include cstdint (no cambia el codigo fuente).",
+  "versions": [
+    {"id": "1", "commit": "97c48e0c343d26d50764fafdc90b1e630fbd10ce", "date": "2022-07-17",
+     "label": "v3.1.0", "source": "release",
+     "overrides": {"cxx_flags": "-include cstdint"}},
+    {"id": "2", "commit": "6e79e682b726f524310d55dec8ddac4e9c52fb5f", "date": "2023-07-13",
+     "label": "v3.4.0", "source": "release"},
+    {"id": "3", "commit": "31588bb4f56b638dd5afc28d3ebff9b9dcefb88d", "date": "2024-08-14",
+     "label": "v3.7.0", "source": "release"},
+    {"id": "4", "commit": "25319fd3047c6bdcf3c0170e76fa526c77f99ca9", "date": "2025-08-25",
+     "label": "v3.10.0", "source": "release"},
+    {"id": "5", "commit": "02f8b5593a15cdec8558256e6f40a0c7fb5862d6", "date": "2026-09-14",
+     "label": "devel 2026-09-14 (commit de project.json)", "source": "commit"}
+  ]
+}

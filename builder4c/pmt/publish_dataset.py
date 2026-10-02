@@ -6,11 +6,11 @@
 
 Hace:
   1. si `dest` ya tiene contenido, lo mueve a `dest/<legacy-name>/` (no borra)
-  2. copia cada `<run>/<P>_1/` a `dest/projects/<P>_1/`
-  3. `dest/projects/<P>_1/source_snapshot/`: copia, desde el checkout del
-     batch (`<work>/<proyecto>/repo`, que esta en el commit fijado), los
-     ficheros fuente mutados y los ficheros de test enlazados en
-     `<P>_1_test_sources.csv`, con su ruta relativa al repo
+  2. copia cada `<run>/<P>_<v>/` a `dest/projects/<P>_<v>/`
+  3. `dest/projects/<P>_<v>/source_snapshot/`: copia, desde el checkout del
+     batch (`<work>/<proyecto>[@<v>]/repo`, que esta en el commit de esa
+     version), los ficheros fuente mutados y los ficheros de test enlazados
+     en `<P>_<v>_test_sources.csv`, con su ruta relativa al repo
   4. concatena los CSV (pmt.merge_datasets) en `dest/`
   5. une los report.json de cada run en `dest/report.json` / `report.md`
 
@@ -24,6 +24,8 @@ import json
 import shutil
 import sys
 from pathlib import Path
+
+from .merge_datasets import _natural, dataset_dirs, merge
 
 csv.field_size_limit(1 << 30)
 
@@ -88,9 +90,7 @@ def main(argv=None) -> int:
     reports = []
     for run in args.run:
         run = Path(run)
-        for pdir in sorted(run.glob("*_1")):
-            if not (pdir / f"{pdir.name}_results.csv").is_file():
-                continue
+        for pdir, _, _ in dataset_dirs(run):
             target = projects / pdir.name
             if target.exists():
                 shutil.rmtree(target)
@@ -99,14 +99,24 @@ def main(argv=None) -> int:
             shutil.copy2(pdir / "mutation.log", target / "raw" / "mutation.log")
             if args.work:
                 meta = json.loads((target / f"{pdir.name}_meta.json").read_text(encoding="utf-8"))
-                repo = Path(args.work) / meta.get("project_dir", "") / "repo"
+                work_dir = meta.get("work_dir") or meta.get("project_dir", "")
+                repo = Path(args.work) / work_dir / "repo"
                 if repo.is_dir():
                     print(f"{pdir.name}: {snapshot(target, repo)} ficheros en source_snapshot/")
         rj = run / "report.json"
         if rj.is_file():
             reports.extend(json.loads(rj.read_text(encoding="utf-8")))
 
-    from .merge_datasets import merge
+    # una misma version puede aparecer en varios runs (p. ej. un intento
+    # fallido y su relanzamiento): se queda la entrada OK, o la ultima
+    by_key = {}
+    for r in reports:
+        key = (r["project"], str(r.get("version", "1")))
+        prev = by_key.get(key)
+        if prev is None or r.get("ok") or not prev.get("ok"):
+            by_key[key] = r
+    reports = [by_key[k] for k in sorted(by_key, key=lambda k: (k[0].lower(), _natural(k[1])))]
+
     rc = merge(projects)
     for name in ("pmt_dataset_results.csv", "pmt_dataset_test_map.csv",
                  "pmt_dataset_test_sources.csv", "pmt_dataset_meta.json"):
@@ -115,11 +125,13 @@ def main(argv=None) -> int:
 
     (dest / "report.json").write_text(json.dumps(reports, indent=2, ensure_ascii=False) + "\n",
                                       encoding="utf-8")
-    lines = ["# Reporte batch PMT — tanda 3", "",
-             "| Proyecto | Estado | Commit | Tests | Mutantes | Cubiertos | Muertos | Vivos | Filas | Horas |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
+    lines = ["# Reporte batch PMT", "",
+             "| Proyecto | Version | Estado | Commit | Tests | Mutantes | Cubiertos | Muertos "
+             "| Vivos | Filas | Horas |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in reports:
-        lines.append(f"| {r['project']} | {'OK' if r.get('ok') else 'FALLO'} | "
+        lines.append(f"| {r['project']} | {r.get('version', '1')} | "
+                     f"{'OK' if r.get('ok') else 'FALLO'} | "
                      f"{(r.get('commit') or '')[:10]} | {r['tests']} | {r['mutants']} | "
                      f"{r['covered']} | {r['killed']} | {r['live']} | {r['rows']} | "
                      f"{r.get('seconds', 0) / 3600:.1f} |")

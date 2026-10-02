@@ -339,8 +339,20 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
         rep.stats["commit"] = meta.get("commit", "")
         if projects is not None and meta.get("project_dir"):
             pj = projects / meta["project_dir"] / "project.json"
+            pinned = ""
             if pj.is_file():
                 pinned = json.loads(pj.read_text(encoding="utf-8")).get("commit_hash", "")
+            # una version de versions.json se compara con su propio commit
+            vj = projects / meta["project_dir"] / "versions.json"
+            version = str(meta.get("version") or "")
+            from_versions = meta.get("version_source", "project.json") != "project.json"
+            if version and from_versions and vj.is_file():
+                by_id = {str(v.get("id")): v.get("commit", "") for v in
+                         json.loads(vj.read_text(encoding="utf-8")).get("versions", [])}
+                if version not in by_id:
+                    rep.error("version_inexistente_en_versions_json", version)
+                pinned = by_id.get(version, "")
+            if pj.is_file():
                 if pinned and pinned != meta.get("commit"):
                     rep.error("commit_distinto_del_fijado",
                               f"{meta.get('commit')} != {pinned}")
@@ -575,7 +587,7 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Verificacion del dataset PMT de un proyecto")
     ap.add_argument("--project-dir", required=True, action="append",
-                    help="directorio <P>_1 (repetible)")
+                    help="directorio <P>_<version> (repetible)")
     ap.add_argument("--repo", action="append", default=[],
                     help="repo del proyecto en el commit (mismo orden que --project-dir)")
     ap.add_argument("--projects", help="projects_v1 (para comprobar el commit fijado)")
