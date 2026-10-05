@@ -285,3 +285,10 @@ python3 -m pmt.publish_dataset --dest ../dataset_versions --run out_ver_ly_a ...
 núcleos) y `PMT_CMOCKA_PRELOAD` (fijado por `native/env.sh`) apunta al shim.
 Solo se conserva el directorio de trabajo de una versión si su
 verificación falla, para poder investigarla.
+
+Diferencia de entorno conocida: si la máquina tiene `valgrind`, CTest
+rellena `MEMORYCHECK_COMMAND` y Catch2 no registra el test de CLI
+`MultiReporter::CapturingReportersDontPropagateStdOut` (un test menos que
+en la imagen Docker, que no trae valgrind). Para igualarlos, añadir
+`-DMEMORYCHECK_COMMAND=IGNORE` a `cmake_flags` (valor falso para CMake que
+evita la búsqueda).
