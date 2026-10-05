@@ -89,6 +89,11 @@ EXCLUDE_TEST_FILE_RE = re.compile(
     r"(^|/)(test_[^/]*|[^/]*[_\-.]tests?|[^/]*Tests?|[^/]*_utest)\.(c|cc|cpp|cxx)$")
 
 SRC_EXTS = (".cpp", ".cc", ".cxx", ".c")
+
+# PMT_BUILD_JOBS=N limita los procesos de compilacion de ninja (por defecto
+# usa todos los nucleos): util en maquinas compartidas o con varios batch
+NINJA_JOBS = (["-j", os.environ["PMT_BUILD_JOBS"]]
+              if os.environ.get("PMT_BUILD_JOBS", "").isdigit() else [])
 HDR_EXTS = (".hpp", ".hh", ".h", ".ipp")
 
 
@@ -473,7 +478,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     result.stage = "build"
     build_budget = int(min(BUILD_TIMEOUT, max(30, left())))
     try:
-        r = run(["ninja", "-C", str(build_dir)], work, build_budget)
+        r = run(["ninja", "-C", str(build_dir)] + NINJA_JOBS, work, build_budget)
     except subprocess.TimeoutExpired:
         result.detail = f"timeout en build ({build_budget}s)"
         return result
@@ -529,11 +534,11 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     try:
         r = run(cmd_cov, work, int(min(CONFIGURE_TIMEOUT, max(30, left()))))
         if r.returncode == 0:
-            r = run(["ninja", "-C", str(cov_build_dir)], work, cov_budget)
+            r = run(["ninja", "-C", str(cov_build_dir)] + NINJA_JOBS, work, cov_budget)
         if r.returncode == 0:
             coverage_cfg = {
                 "mode": "gcov_json",
-                "build_cmd": f"ninja -C {cov_build_dir}",
+                "build_cmd": " ".join(["ninja", "-C", str(cov_build_dir)] + NINJA_JOBS),
                 "run_test_cmd":
                     f"ctest --test-dir {cov_build_dir} --timeout {ctest_timeout} "
                     "-R {test}",
@@ -554,7 +559,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
         "project": short,
         "version": vid,
         "sources": sources,
-        "build_cmd": f"ninja -C {build_dir}",
+        "build_cmd": " ".join(["ninja", "-C", str(build_dir)] + NINJA_JOBS),
         "list_tests_cmd":
             f"ctest --test-dir {build_dir} -N | "
             "sed -n 's/^ *Test *#[0-9]*: //p'",

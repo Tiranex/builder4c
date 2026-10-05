@@ -34,6 +34,7 @@ import argparse
 import ast
 import csv
 import json
+import os
 import random
 import re
 import shlex
@@ -437,7 +438,8 @@ def build_command(cfg: dict, ctest_tests: Dict[str, List[str]], ctest_wd: Dict[s
     if sub and mode == "gtest":
         env = f"GTEST_FILTER={shlex.quote(sub)} "
     elif sub and mode == "cmocka":
-        env = ("LD_PRELOAD=/usr/local/lib/libcmocka_filter.so "
+        preload = os.environ.get("PMT_CMOCKA_PRELOAD", "/usr/local/lib/libcmocka_filter.so")
+        env = (f"LD_PRELOAD={shlex.quote(preload)} "
                f"CMOCKA_TEST_FILTER={shlex.quote(sub)} ")
     cmd = cfg["run_test_cmd"].format(test=target)
     if limit_s:

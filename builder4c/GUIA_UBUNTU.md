@@ -262,3 +262,26 @@ y su salida en `<OUT>/<Proyecto>_<id>/`. `pmt.merge_datasets` y
 `pmt.publish_dataset` recogen todas las versiones; los CSV concatenados
 anteponen las columnas `Project,Version` (los CSV de cada versión mantienen
 el esquema exacto del dataset Java). Detalles en `pmt/README.md`.
+
+### 11.1 Servidor Linux sin Docker ni sudo (`native/`)
+
+En un Ubuntu 24.04 con `build-essential cmake ninja-build git python3
+pkg-config libssl-dev zlib1g-dev` pero sin `libcmocka-dev`/`libpcre2-dev`
+ni permisos de administrador:
+
+```bash
+cd builder4c
+./native/build_deps.sh            # cmocka 1.1.7, pcre2 10.42 y el shim en ~/pmt/deps
+# una o varias versiones, una detras de otra: batch -> verify_dataset
+# --replay 20 -> source_snapshot/ -> borra el checkout y los builds
+PMT_BUILD_JOBS=8 ./native/run_versions.sh CESNET___libyang out_ver_ly 8 10
+# varias tandas en paralelo cuando la maquina este poco cargada
+MAX_LOAD=25 ./native/launch_when_idle.sh
+# al final, publicar (los source_snapshot/ ya estan en cada <P>_<v>/)
+python3 -m pmt.publish_dataset --dest ../dataset_versions --run out_ver_ly_a ...
+```
+
+`PMT_BUILD_JOBS` limita los procesos de `ninja` (por defecto usa todos los
+núcleos) y `PMT_CMOCKA_PRELOAD` (fijado por `native/env.sh`) apunta al shim.
+Solo se conserva el directorio de trabajo de una versión si su
+verificación falla, para poder investigarla.

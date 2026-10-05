@@ -205,8 +205,15 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       + `verify_dataset --replay 2` (todas OK) + `publish_dataset` de prueba
       (`out_smoke_ver_*`, `out_smoke_pub`). Catch2 v3.1.0 necesita
       `-include cstdint` con GCC 13 (override de esa versión).
-- [ ] Ejecución completa de las versiones (~9–11 h de reloj con 3
-      contenedores) y verificación/publicación.
+- [x] **Ejecución nativa en servidor (2026-10-06)**: `builder4c/native/`
+      (`build_deps.sh` compila cmocka/pcre2/shim sin sudo en `~/pmt/deps`;
+      `run_versions.sh` hace batch → verify `--replay 20` → snapshot → borra
+      el work de cada versión; `launch_when_idle.sh` espera load5 < 25 y
+      lanza 7 tandas con `nice`). `PMT_BUILD_JOBS` limita ninja;
+      `verify_dataset` respeta `PMT_CMOCKA_PRELOAD`. Se ejecuta en un
+      servidor compartido (64 hilos) con el código en `~/pmt/builder4c`.
+- [ ] Ejecución completa de las 14 versiones en el servidor y publicación en
+      `dataset_versions/`.
 
 ## Resultados de la demo (Demo_1)
 
