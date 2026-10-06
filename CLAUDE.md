@@ -212,8 +212,15 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       lanza 7 tandas con `nice`). `PMT_BUILD_JOBS` limita ninja;
       `verify_dataset` respeta `PMT_CMOCKA_PRELOAD`. Se ejecuta en un
       servidor compartido (64 hilos) con el código en `~/pmt/builder4c`.
-- [ ] Ejecución completa de las 14 versiones en el servidor y publicación en
-      `dataset_versions/`.
+- [x] **Dataset de versiones (2026-10-06)** en `dataset_versions/` (fuera de
+      git, ~334 MB): 14 versiones, 11.707 mutantes (6.481 KILLED / 5.226
+      SURVIVED), 6.461 tests con código; las 14 `verify_dataset --replay 20`
+      OK (2 avisos de mutantes no deterministas por comportamiento
+      indefinido). ~1,6 h de reloj con 14 tandas en paralelo. Una primera
+      ejecución se descartó: con apport cada crash tardaba ~1,15 s y parte
+      de los EXC salían TIME (corregido con `docker/nodump.c`). Rutas del
+      servidor reescritas a `/pmt_work/` y `/work/builder4c/` como en Docker.
+      README y `verification.md` generados a partir de los datos.
 
 ## Resultados de la demo (Demo_1)
 
