@@ -567,6 +567,17 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
                 if killers and i >= 2 and any(v != "PASS" for v in verdicts.values()):
                     break
                 verdicts[t] = run_test(cmd_for(t), repo, timeout + 30)
+            # SURVIVED con un test que falla: se repite con el mutante puesto.
+            # En C un mutante con comportamiento indefinido (lectura fuera de
+            # rango...) puede fallar unas veces y pasar otras: eso es un
+            # mutante no determinista, no un error del dataset
+            flaky = {}
+            if r["Status"] != "KILLED":
+                for t, v in verdicts.items():
+                    if v != "PASS":
+                        again = [run_test(cmd_for(t), repo, timeout + 30) for _ in range(4)]
+                        if "PASS" in again:
+                            flaky[t] = [v] + again
         finally:
             path.write_text(original, encoding="utf-8")
             # sin recompilar, la linea base del siguiente mutante se mediria
@@ -584,12 +595,15 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
                     rep.warn("replay_kill_no_repetido_en_algun_test",
                              f"#{no}: {', '.join(passed[:3])} (otro KillingTest si lo repite)")
         else:
-            bad = [ids[t] for t, v in verdicts.items() if v != "PASS"]
+            bad = [ids[t] for t, v in verdicts.items() if v != "PASS" and t not in flaky]
             if bad:
                 rep.error("replay_SURVIVED_falla_un_test",
                           f"#{no} {src}:{m['line']} {bad[0]} ({verdicts})")
             else:
                 replay_ok["SURVIVED"] += 1
+                for t, outs in flaky.items():
+                    rep.warn("replay_mutante_no_determinista",
+                             f"#{no} {src}:{m['line']} {ids[t]}: {outs}")
         print(f"   replay #{no} {r['Status']}: {dict(verdicts) if len(verdicts) < 4 else len(verdicts)}"
               f" ({time.time() - t0:.0f}s)", flush=True)
     subprocess.run(build_cmd, shell=True, cwd=repo, capture_output=True, timeout=1500)
