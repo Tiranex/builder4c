@@ -546,7 +546,10 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
             rep.warn("replay_mutante_ambiguo", f"#{no} {src}:{m['line']} ({len(cands)})")
         killers = sorted(data["killed_by"].get(no, set()))
         covering = sorted(data["covered_by"].get(no, set()))
-        tests = killers[:2] if killers else covering
+        # KILLED: se prueban 2 de sus KillingTests y, si ambos pasan, hasta 10
+        # (un test que depende de la hora o del entorno puede no repetir su
+        # kill; basta con que lo repita otro de los que lo mataron)
+        tests = killers[:10] if killers else covering
         # base: esos tests pasan sin mutar
         base_bad = [t for t in tests if run_test(cmd_for(t), repo, timeout + 30) != "PASS"]
         if base_bad:
@@ -559,7 +562,11 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
             if b.returncode != 0:
                 rep.error("replay_mutante_no_compila", f"#{no} {src}:{m['line']}")
                 continue
-            verdicts = {t: run_test(cmd_for(t), repo, timeout + 30) for t in tests}
+            verdicts = {}
+            for i, t in enumerate(tests):
+                if killers and i >= 2 and any(v != "PASS" for v in verdicts.values()):
+                    break
+                verdicts[t] = run_test(cmd_for(t), repo, timeout + 30)
         finally:
             path.write_text(original, encoding="utf-8")
             # sin recompilar, la linea base del siguiente mutante se mediria
@@ -572,6 +579,10 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
                           f"#{no} {src}:{m['line']} {m['before']} -> {m['after']}")
             else:
                 replay_ok["KILLED"] += 1
+                passed = [ids[t] for t, v in verdicts.items() if v == "PASS"]
+                if passed:
+                    rep.warn("replay_kill_no_repetido_en_algun_test",
+                             f"#{no}: {', '.join(passed[:3])} (otro KillingTest si lo repite)")
         else:
             bad = [ids[t] for t, v in verdicts.items() if v != "PASS"]
             if bad:
