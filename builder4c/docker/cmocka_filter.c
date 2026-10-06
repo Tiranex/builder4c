@@ -15,6 +15,13 @@
 #include <dlfcn.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <sys/prctl.h>
+
+/* sin core dump: un crash muere al instante (ver nodump.c) */
+__attribute__((constructor)) static void pmt_nodump(void)
+{
+    prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+}
 
 void cmocka_set_test_filter(const char *pattern);
 

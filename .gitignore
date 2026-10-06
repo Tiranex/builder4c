@@ -40,3 +40,4 @@ anotaciones_*.yaml
 # ...pero mutants.log forma parte del raw estilo Major del dataset
 !mutants.log
 *.tmp
+dataset_versions/

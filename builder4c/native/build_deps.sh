@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Dependencias del batch en un Linux sin Docker y sin sudo (Ubuntu 24.04 con
 # build-essential, cmake, ninja, git, python3, pkg-config y libssl/zlib):
-# compila cmocka 1.1.7 (la de Ubuntu 24.04), pcre2 10.42 y el shim
-# libcmocka_filter.so en $PMT_HOME/deps. Las fuentes se borran al terminar.
+# compila cmocka 1.1.7 (la de Ubuntu 24.04), pcre2 10.42 y los shims
+# libcmocka_filter.so y libpmt_nodump.so en $PMT_HOME/deps. Las fuentes se
+# borran al terminar.
 #
 #   PMT_HOME=~/pmt ./native/build_deps.sh
 #   source <(./native/env.sh)        # variables para batch/verify
@@ -34,7 +35,9 @@ cmake --install pcre2-build >/dev/null
 gcc -shared -fPIC -O2 -I"$DEPS/include" -o "$DEPS/lib/libcmocka_filter.so" \
     "$HERE/docker/cmocka_filter.c" -L"$DEPS/lib" -Wl,-rpath,"$DEPS/lib" -lcmocka -ldl
 
+gcc -shared -fPIC -O2 -o "$DEPS/lib/libpmt_nodump.so" "$HERE/docker/nodump.c"
+
 cd /
 rm -rf "$SRC"
 echo "dependencias en $DEPS:"
-ls "$DEPS/lib" | grep -E "cmocka|pcre2-8\.so"
+ls "$DEPS/lib" | grep -E "cmocka|pcre2-8\.so|nodump"

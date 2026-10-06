@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from pmt.test_source_map import (  # noqa: E402
+    CMOCKA_FILTER_PRELOAD,
     TestIndex,
     TestSource,
     env_prefix_for,
@@ -254,8 +255,10 @@ class SourceMapTests(unittest.TestCase):
         lines = test_code_from_source(self.repo, ts) or []
         self.assertEqual(lines[0], "test_a(void **state)")
         self.assertEqual(lines[-1], "assert_int_equal(1, 1);")
+        # la ruta del shim sale de PMT_CMOCKA_PRELOAD (native/env.sh) o es
+        # la de la imagen Docker
         self.assertEqual(env_prefix_for("utest_range/test_a", "cmocka"),
-                         "LD_PRELOAD=/usr/local/lib/libcmocka_filter.so "
+                         f"LD_PRELOAD={CMOCKA_FILTER_PRELOAD} "
                          "CMOCKA_TEST_FILTER=test_a ")
         self.assertEqual(env_prefix_for("utest_range", "cmocka"), "")
         self.assertEqual(env_prefix_for("x/Suite.Name", "gtest"), "GTEST_FILTER=Suite.Name ")
