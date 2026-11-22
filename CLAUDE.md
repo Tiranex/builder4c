@@ -101,7 +101,7 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       `projects_v1/`, `docker/`, `demo/`, guía) pasa a versionarse. El
       dataset final vive en **`dataset/`** (CSV concatenados, `report.md/json`
       y `projects/<P>_1/` con CSV + `raw/` por proyecto; ~2,4 MB) pero
-      **se mantiene fuera de git** (`dataset/` en `.gitignore`, petición del
+      **se mantiene fuera de git** (`dataset/` en `.gitignore`, desde el
       2026-09-13); se regenera con el batch + `merge_datasets`. Siguen
       fuera también: datos Java de referencia `Csv_1_*` (no se
       redistribuyen), `defects4c/`, salidas `builder4c/out_*`,
@@ -145,7 +145,7 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       repetidas en el contenedor: OK.
 - [x] `pmt/merge_datasets.py` concatena los CSV de todos los proyectos en
       `pmt_dataset_results.csv` + `pmt_dataset_test_map.csv`.
-- [x] Batch en Docker (2026-09-02, **cancelado a petición** al llegar a
+- [x] Batch en Docker (2026-09-02, **cancelado** al llegar a
       SOCI, 12/25). Resultados en `builder4c/out_batch_docker/`:
       **7 proyectos OK, 304 filas** (147 KILLED / 157 SURVIVED; ROR 94,
       STD 93, LVR 65, AOR 40, COR 12) concatenadas en

@@ -41,3 +41,9 @@ anotaciones_*.yaml
 !mutants.log
 *.tmp
 dataset_versions/
+
+# ---- Configuracion local y paquetes de entrega ----
+# .mcp.json contiene credenciales locales: nunca se versiona.
+.mcp.json
+nuevo_dataset.zip
+*.zip
