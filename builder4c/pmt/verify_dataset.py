@@ -199,7 +199,8 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
         rep.error("cabecera_test_map", str(tm_header))
 
     tmap = raw_test_map(raw)
-    name_by_no = {no: dotted(n) for no, n in tmap.items()}
+    from .test_naming import load_dataset_test_names
+    name_by_no = load_dataset_test_names(raw)
     cov = pairs(raw / "covMap.csv", 2)
     kill = pairs(raw / "killMap.csv", 3)
     covered_by: Dict[int, Set[int]] = defaultdict(set)
@@ -228,14 +229,21 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
             rep.error("TestMethodCode_invalido", r["TestMethod"])
         elif code:
             with_code += 1
+            # el codigo de un test nunca es el main() que lo registra
+            if re.match(r"(int\s+)?main\s*\(", code[0]) \
+                    and not r["TestMethod"].endswith(".main"):
+                rep.error("codigo_de_test_es_main", r["TestMethod"])
         else:
             rep.warn("test_sin_codigo", r["TestMethod"])
+    test_classes = {n.rpartition(".")[0] for n in names}
 
     # --- filas de mutantes
     status_c: Counter = Counter()
     ops: Counter = Counter()
     file_cache: Dict[str, Optional[List[str]]] = {}
     seen_mutants = set()
+    # una funcion -> una sola ventana (SrcMethodKey) por fichero
+    windows: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
     for r in rows:
         mid = f"{r['Class']}#{r['Count']}"
         try:
@@ -258,6 +266,9 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
         ops[r["Operator"]] += 1
         if r["Operator"] not in OPERATORS:
             rep.error("operador_desconocido", mid)
+        if r["Method"] != m["method"]:
+            rep.error("Method_distinto_de_mutants_log", mid)
+        windows[(r["Class"], r["Method"])].add(r["SrcMethodKey"])
         exp_kill = {name_by_no[t] for t in killed_by.get(no, set())}
         exp_pass = {name_by_no[t] for t in covered_by.get(no, set())} - exp_kill
         if not covered_by.get(no):
@@ -326,6 +337,11 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
                         r["Operator"] != "STD":
                     rep.warn("Before_no_literal_en_linea", mid)
 
+    for (cls, meth), keys in sorted(windows.items()):
+        if len(keys) > 1:
+            rep.error("metodo_con_varias_ventanas",
+                      f"{cls}@{meth}: {', '.join(sorted(keys))}")
+
     killed_rows = status_c.get("KILLED", 0)
     rep.stats.update({
         "filas": len(rows),
@@ -333,6 +349,7 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
         "operadores": dict(ops),
         "tests_test_map": len(tm_rows),
         "tests_con_codigo": f"{with_code}/{len(tm_rows)}",
+        "clases_de_test": len(test_classes),
         "mutantes_mutants_log": len(muts),
     })
 
@@ -343,6 +360,9 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
     if meta_path.is_file():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         rep.stats["commit"] = meta.get("commit", "")
+        if meta.get("partial"):
+            # el deadline corto la mutacion: faltan mutantes de la version
+            rep.error("ejecucion_parcial", str(meta.get("partial_reason", "")))
         if projects is not None and meta.get("project_dir"):
             pj = projects / meta["project_dir"] / "project.json"
             pinned = ""

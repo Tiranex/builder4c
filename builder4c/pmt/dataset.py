@@ -46,6 +46,7 @@ from .major_format import (
     split_test_name,
 )
 from .source_extract import extract_enclosing_method, extract_named_method, pmt_tokens
+from .test_naming import load_dataset_test_names
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ def build_results_rows(raw_dir: Path,
                        src_resolver: Optional[SourceResolver],
                        keep_missing_source: bool = False) -> List[List]:
     mutants = read_mutants_log(raw_dir / "mutants.log")
-    test_names = read_test_map(raw_dir / "testMap.csv")
+    test_names = load_dataset_test_names(raw_dir)
     cov_pairs = read_cov_map(raw_dir / "covMap.csv")
     kill_triples = read_kill_map(raw_dir / "killMap.csv")
 
@@ -115,8 +116,7 @@ def build_results_rows(raw_dir: Path,
             src_key, src_lines, mut_src_line_no, body = "", "[]", "", ""
 
         def names(test_nos: List[int]) -> List[str]:
-            return [dotted_test_name(test_names[t]) for t in test_nos
-                    if t in test_names]
+            return [test_names[t] for t in test_nos if t in test_names]
 
         killing_names = names(killing)
         passing_names = names(passing)
@@ -353,6 +353,7 @@ def build_test_map_rows(raw_dir: Path,
     enlace test->fuente de `test_sources.csv` (proyectos ctest, si existe y
     se da `repo_root`) o del resolver clasico Clase[metodo] (demo/Java)."""
     test_names = read_test_map(raw_dir / "testMap.csv")
+    dataset_names = load_dataset_test_names(raw_dir)
     test_sources = {}
     ts_path = raw_dir / "test_sources.csv"
     if repo_root is not None and ts_path.is_file():
@@ -384,7 +385,7 @@ def build_test_map_rows(raw_dir: Path,
             code = "[]"
         else:
             code = str(lines)
-        rows.append([dotted_test_name(raw_name), code])
+        rows.append([dataset_names[test_no], code])
     if skipped:
         action = "mantenidos sin codigo" if keep_missing_source else "descartados"
         logger.warning("%d tests sin codigo fuente extraible (%s)", skipped, action)

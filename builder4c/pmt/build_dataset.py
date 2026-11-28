@@ -31,7 +31,7 @@ from .dataset import (
 
 TEST_SOURCES_SIDECAR_COLUMNS = ["TestMethod", "TestFile", "TestLine", "TestFunction",
                                 "Granularity", "Sections", "Strategy", "Command",
-                                "SourceUrl"]
+                                "SourceUrl", "CtestId"]
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -129,9 +129,11 @@ def write_test_sources_sidecar(raw_dir: Path, out_dir: Path, prefix: str) -> Non
             json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if not ts_path.is_file():
         return
-    from .major_format import dotted_test_name, read_test_map
+    from .major_format import read_test_map
+    from .test_naming import load_dataset_test_names
     from .test_source_map import read_test_sources_csv, source_url
     test_names = read_test_map(raw_dir / "testMap.csv")
+    dataset_names = load_dataset_test_names(raw_dir)
     sources = read_test_sources_csv(ts_path)
     rows = []
     for test_no in sorted(test_names):
@@ -142,12 +144,13 @@ def write_test_sources_sidecar(raw_dir: Path, out_dir: Path, prefix: str) -> Non
         # "funcion" es el propio caso generado
         function = ts.function or (ts.test.rpartition("/")[2]
                                    if ts.granularity == "macro" else "")
-        rows.append([dotted_test_name(test_names[test_no]), ts.file, ts.line,
+        rows.append([dataset_names[test_no], ts.file, ts.line,
                      function, ts.granularity,
                      ts.sections if ts.granularity == "section" else "",
                      ts.strategy, ts.command,
                      source_url(meta.get("repo_url", ""), meta.get("commit", ""),
-                                ts.file, ts.line)])
+                                ts.file, ts.line),
+                     ts.test])
     path = out_dir / f"{prefix}_test_sources.csv"
     write_csv(path, TEST_SOURCES_SIDECAR_COLUMNS, rows)
     linked = sum(1 for r in rows if r[1])
