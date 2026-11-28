@@ -1,0 +1,143 @@
+"""Variantes de los operadores de Major en el mutador C/C++ (pmt.cpp_mutator):
+LVR con POS/NEG, COR sobre condiciones simples, STD de ++/-- y Before/After
+con el espaciado del fuente.
+
+    python3 -m unittest discover -s tests_pmt -v
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from pmt.cpp_mutator import apply_mutant, generate_file_mutants  # noqa: E402
+
+
+def mutants_on(src: str, line: int, op: str):
+    return [(m.from_desc, m.to_desc, m.before, m.after)
+            for m in generate_file_mutants(src, "src.x")
+            if m.line == line and m.operator == op]
+
+
+class LiteralValueReplacement(unittest.TestCase):
+    SRC = """\
+int f(int a) {
+    int z = 0;
+    int p = 5;
+    int n = -3;
+    unsigned u = 0u;
+    double d = 0.0f;
+    int h = 0x10;
+    switch (a) { case 2: return -1; }
+    return a - 1;
+}
+"""
+
+    def test_zero_goes_to_pos_and_neg(self):
+        self.assertEqual(mutants_on(self.SRC, 2, "LVR"),
+                         [("0", "POS", "0", "1"), ("0", "NEG", "0", "-1")])
+
+    def test_positive_goes_to_zero_and_neg(self):
+        self.assertEqual(mutants_on(self.SRC, 3, "LVR"),
+                         [("POS", "0", "5", "0"), ("POS", "NEG", "5", "-5")])
+
+    def test_negative_literal_includes_minus(self):
+        muts = [m for m in generate_file_mutants(self.SRC, "src.x")
+                if m.line == 4 and m.operator == "LVR"]
+        self.assertEqual([(m.from_desc, m.to_desc, m.before, m.after) for m in muts],
+                         [("NEG", "0", "-3", "0"), ("NEG", "POS", "-3", "3")])
+        self.assertIn("int n = 3;", apply_mutant(self.SRC, muts[1]))
+
+    def test_literal_type_is_kept(self):
+        self.assertIn(("0", "POS", "0u", "1u"), mutants_on(self.SRC, 5, "LVR"))
+        self.assertIn(("0", "NEG", "0.0f", "-1.0f"), mutants_on(self.SRC, 6, "LVR"))
+        self.assertIn(("POS", "0", "0x10", "0"), mutants_on(self.SRC, 7, "LVR"))
+
+    def test_case_labels_and_binary_minus(self):
+        # 'case 2' no se muta; 'return -1' es un literal negativo
+        self.assertEqual(mutants_on(self.SRC, 8, "LVR"),
+                         [("NEG", "0", "-1", "0"), ("NEG", "POS", "-1", "1")])
+        # 'a - 1' es una resta: el 1 es POS, no NEG
+        self.assertEqual(mutants_on(self.SRC, 9, "LVR"),
+                         [("POS", "0", "1", "0"), ("POS", "NEG", "1", "-1")])
+
+
+class ConditionalOperatorReplacement(unittest.TestCase):
+    SRC = """\
+int g(struct s *p, int c) {
+    if (isLineBreak(c)) {
+        return 1;
+    }
+    while (!p->ready) {
+        step(p);
+    }
+    if (a == b) {
+        return 2;
+    }
+    if (x && y) {
+        return 3;
+    }
+    if (1) {
+        return 4;
+    }
+    if (ns::ok(c)) {
+        return 5;
+    }
+    return 0;
+}
+"""
+
+    def test_simple_condition_to_true_false_like_major(self):
+        self.assertEqual(mutants_on(self.SRC, 2, "COR"), [
+            ("isLineBreak(c)", "TRUE", "isLineBreak(c)", "false"),
+            ("isLineBreak(c)", "FALSE", "isLineBreak(c)", "true")])
+
+    def test_negation_is_outside_the_span(self):
+        self.assertEqual(mutants_on(self.SRC, 5, "COR"), [
+            ("p->ready", "TRUE", "p->ready", "false"),
+            ("p->ready", "FALSE", "p->ready", "true")])
+
+    def test_compound_and_literal_conditions_are_skipped(self):
+        self.assertEqual(mutants_on(self.SRC, 8, "COR"), [])
+        # && ya tiene sus variantes COR; ninguna de condicion simple
+        self.assertNotIn("x && y", [d[0] for d in mutants_on(self.SRC, 11, "COR")])
+        self.assertEqual(mutants_on(self.SRC, 14, "COR"), [])
+
+    def test_qualified_call_condition(self):
+        self.assertEqual(mutants_on(self.SRC, 17, "COR")[0][:2], ("ns::ok(c)", "TRUE"))
+
+
+class StatementDeletion(unittest.TestCase):
+    SRC = """\
+void h(int *v, struct st *s) {
+    i++;
+    --s->count;
+    v[2]++;
+    for (i = 0; i < 3; i++) {
+        call(i);
+    }
+}
+"""
+
+    def test_increments_and_decrements(self):
+        self.assertEqual(mutants_on(self.SRC, 2, "STD"), [("<INC>", "<NO-OP>", "i++", "<NO-OP>")])
+        self.assertEqual(mutants_on(self.SRC, 3, "STD"),
+                         [("<DEC>", "<NO-OP>", "--s->count", "<NO-OP>")])
+        self.assertEqual(mutants_on(self.SRC, 4, "STD")[0][0], "<INC>")
+        # el i++ de la cabecera de un for no es una sentencia
+        self.assertEqual(mutants_on(self.SRC, 5, "STD"), [])
+
+
+class SourceSpacing(unittest.TestCase):
+    def test_before_after_keep_original_spacing(self):
+        src = "int k(int start, int end) {\n    return 1+end-start;\n}\n"
+        aor = mutants_on(src, 2, "AOR")
+        self.assertIn(("+", "%", "1+end-start", "1%end-start"), aor)
+        src = "int m(int c) {\n    return c <  0xC0;\n}\n"
+        ror = mutants_on(src, 2, "ROR")
+        self.assertIn(("<", "<=", "c <  0xC0", "c <=  0xC0"), ror)
+
+
+if __name__ == "__main__":
+    unittest.main()

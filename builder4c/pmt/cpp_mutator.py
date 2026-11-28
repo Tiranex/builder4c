@@ -7,10 +7,15 @@ Operadores implementados (mismos nombres que en mutants.log de Major):
   AOR  operadores aritmeticos binarios:  + - * / %
   COR  conectores logicos && y ||  (variantes LHS, RHS, TRUE/FALSE y
        cambio de operador con el operando derecho entre parentesis,
-       igual que Major: a || b -> a != (b))
-  LVR  literales: true<->false, 0->1, positivo->0
-  STD  borrado de sentencias completas de una linea: llamadas (<CALL>)
-       y asignaciones (<ASSIGN>) -> <NO-OP>
+       igual que Major: a || b -> a != (b)); ademas la condicion simple
+       de un if/while (sin operadores: x, f(c), a.b()) -> TRUE/FALSE.
+       Como en el mutants.log de Major, la etiqueta TRUE acompana a
+       After=false y FALSE a After=true.
+  LVR  literales: true<->false; 0 -> POS(1)/NEG(-1); positivo -> 0/NEG;
+       negativo (-x) -> 0/POS
+  STD  borrado de sentencias completas de una linea: llamadas (<CALL>),
+       asignaciones (<ASSIGN>) e incrementos/decrementos (<INC>/<DEC>)
+       -> <NO-OP>
 
 Los mutantes se generan de forma puramente textual dentro de cuerpos de
 funcion; el runner los filtra despues compilando cada uno (los que no
@@ -63,6 +68,8 @@ _STD_CALL_RE = re.compile(
 _STD_ASSIGN_RE = re.compile(
     r"^([A-Za-z_]\w*(?:(?:\.|->|::)[A-Za-z_]\w*|\[[^\]]+\])*)\s*"
     r"(=|\+=|-=|\*=|/=|%=|&=|\|=|\^=)\s*[^=].*;$")
+_LVALUE = r"[A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*|\[[^\]]+\])*"
+_STD_INC_RE = re.compile(rf"^(?:(\+\+|--)\s*{_LVALUE}|{_LVALUE}\s*(\+\+|--))\s*;$")
 _STD_FORBIDDEN = re.compile(r"\b(return|if|else|for|while|do|switch|case|break|"
                             r"continue|throw|goto|new|delete)\b")
 
@@ -152,7 +159,9 @@ def _operand_span(tokens: List[_Tok], op_idx: int, stop_ops: Set[str]
 
 
 def _span_text(text: str, tokens: List[_Tok], first: int, last: int) -> str:
-    return " ".join(text[tokens[first].start:tokens[last].end].split())
+    """Texto exacto del fuente entre dos tokens (mismo espaciado que la
+    linea original, como Body)."""
+    return text[tokens[first].start:tokens[last].end]
 
 
 def _is_unary_context(tokens: List[_Tok], idx: int) -> bool:
@@ -198,6 +207,8 @@ def generate_file_mutants(text: str, class_name: str) -> List[CppMutant]:
                            or t.text[0] in "'\""]
             _gen_binary_ops(text, op_mask, code_tokens, func, class_name,
                             line_no, add)
+            _gen_cor_condition(text, op_mask, code_tokens, func, class_name,
+                               line_no, add)
             _gen_lvr(text, op_mask, code_tokens, func, class_name, line_no, add)
             _gen_std(text, op_mask, code_tokens, func, class_name, line_no,
                      l_start, l_end, add)
@@ -256,38 +267,142 @@ def _gen_binary_ops(text, op_mask, tokens, func, class_name, line_no, add):
                               line_no, before, after, expr_start, expr_end,
                               after))
             else:
-                after = f"{lhs} {repl} {rhs}"
+                # solo cambia el operador: el resto conserva el espaciado
+                after = text[expr_start:tok.start] + repl + text[tok.end:expr_end]
                 add(CppMutant(kind, op, repl, class_name, func.qualified_signature,
                               line_no, before, after, tok.start, tok.end, repl))
 
 
+# operadores que impiden que una condicion sea "simple" (ya las mutan
+# ROR/COR/AOR o no son booleanas)
+_NON_ATOMIC = RELATIONAL | LOGICAL | ASSIGN_OPS | set(AOR_OPS) | {
+    "?", ":", "&", "|", "^", "<<", ">>", ",", "~", "++", "--"}
+_BOOL_LITERALS = {"true", "false"}
+
+
+def _gen_cor_condition(text, op_mask, tokens, func, class_name, line_no, add):
+    """COR sobre la condicion simple de un if/while: `if (ready)`,
+    `while (!isEnd(c))` -> la expresion (sin el '!') pasa a true/false.
+    Etiquetas como Major: to=TRUE con After=false y to=FALSE con After=true."""
+    for idx, tok in enumerate(tokens):
+        if tok.text not in ("if", "while") or idx + 1 >= len(tokens) \
+                or tokens[idx + 1].text != "(":
+            continue
+        # parentesis de cierre de la condicion en la misma linea
+        depth, close = 0, -1
+        for j in range(idx + 1, len(tokens)):
+            t = tokens[j].text
+            if t in ("(", "["):
+                depth += 1
+            elif t in (")", "]"):
+                depth -= 1
+                if depth == 0:
+                    close = j
+                    break
+        if close == -1:
+            continue
+        first, last = idx + 2, close - 1
+        while first <= last and tokens[first].text == "!":
+            first += 1
+        if first > last:
+            continue
+        inner = tokens[first:last + 1]
+        if len(inner) == 1 and (inner[0].text in _BOOL_LITERALS
+                                or inner[0].text[0].isdigit()
+                                or inner[0].text[0] in "'\""):
+            continue   # literal: lo cubre LVR
+        if not (inner[0].text[0].isalpha() or inner[0].text[0] == "_"):
+            continue   # empieza por '(' (cast/agrupacion), '*', '&'...
+        depth, atomic = 0, True
+        for t in inner:
+            if t.text in ("(", "["):
+                depth += 1
+            elif t.text in (")", "]"):
+                depth -= 1
+            elif depth == 0 and (t.text in _NON_ATOMIC or t.text == "!"):
+                atomic = False
+                break
+        if not atomic:
+            continue
+        expr_start, expr_end = inner[0].start, inner[-1].end
+        cond = text[expr_start:expr_end]
+        if ":" in cond.replace("::", ""):
+            continue
+        for label, after in (("TRUE", "false"), ("FALSE", "true")):
+            add(CppMutant("COR", cond, label, class_name, func.qualified_signature,
+                          line_no, cond, after, expr_start, expr_end, after))
+
+
+def _int_value(literal: str) -> Optional[float]:
+    """Valor de un literal numerico C/C++ (decimal, hex, octal, binario,
+    float, con sufijos y separadores ')."""
+    v = literal.replace("'", "")
+    if not re.match(r"^0[xX]", v):
+        v = v.rstrip("fF")
+    v = re.sub(r"([uU]?[lL]{0,2}[uU]?|[zZ])$", "", v) or v
+    try:
+        return float(int(v, 0))
+    except ValueError:
+        pass
+    if re.fullmatch(r"0[0-7]+", v):
+        return float(int(v, 8))
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+def _lvr_one(literal: str) -> str:
+    """El 1 del mismo tipo que `literal`: 0u -> 1u, 0.0f -> 1.0f, 0 -> 1."""
+    is_hex = bool(re.match(r"^0[xX]", literal))
+    is_float = not is_hex and re.search(r"[.eE]", literal)
+    suffix = re.search(r"[uUlL]*$" if is_hex else r"[uUlLfF]*$", literal).group(0)
+    if is_float:
+        return "1.0" + suffix.replace("u", "").replace("U", "")
+    return "1" + suffix.replace("f", "").replace("F", "")
+
+
 def _gen_lvr(text, op_mask, tokens, func, class_name, line_no, add):
+    sig = func.qualified_signature
     for idx, tok in enumerate(tokens):
         t = tok.text
         if op_mask[tok.start:tok.end] != t:
             continue
         if t == "true":
-            add(CppMutant("LVR", "TRUE", "FALSE", class_name, func.qualified_signature,
+            add(CppMutant("LVR", "TRUE", "FALSE", class_name, sig,
                           line_no, "true", "false", tok.start, tok.end, "false"))
         elif t == "false":
-            add(CppMutant("LVR", "FALSE", "TRUE", class_name, func.qualified_signature,
+            add(CppMutant("LVR", "FALSE", "TRUE", class_name, sig,
                           line_no, "false", "true", tok.start, tok.end, "true"))
-        elif re.fullmatch(r"\d[\w.]*", t):
+        elif re.fullmatch(r"\d[\w.']*", t):
             # evita mutar dimensiones de arrays o etiquetas case
             prev = tokens[idx - 1].text if idx > 0 else ""
-            if prev in ("case", "["):
+            neg = prev == "-" and _is_unary_context(tokens, idx - 1)
+            before_prev = tokens[idx - 2].text if idx > 1 else ""
+            if prev in ("case", "[") or (neg and before_prev in ("case", "[")):
                 continue
-            value = t.rstrip("uUlLfF")
-            try:
-                num = float(value)
-            except ValueError:
-                continue
-            if num == 0:
-                add(CppMutant("LVR", "0", "1", class_name, func.qualified_signature,
-                              line_no, t, "1", tok.start, tok.end, "1"))
+            num = _int_value(t)
+            if num is None or (neg and num == 0):
+                continue   # -0: sin variante util (y evita generar --1)
+            if neg and num != 0:
+                # literal negativo -x: el span incluye el '-'
+                start = tokens[idx - 1].start
+                before = text[start:tok.end]
+                add(CppMutant("LVR", "NEG", "0", class_name, sig,
+                              line_no, before, "0", start, tok.end, "0"))
+                add(CppMutant("LVR", "NEG", "POS", class_name, sig,
+                              line_no, before, t, start, tok.end, t))
+            elif num == 0:
+                one = _lvr_one(t)
+                add(CppMutant("LVR", "0", "POS", class_name, sig,
+                              line_no, t, one, tok.start, tok.end, one))
+                add(CppMutant("LVR", "0", "NEG", class_name, sig,
+                              line_no, t, "-" + one, tok.start, tok.end, "-" + one))
             else:
-                add(CppMutant("LVR", "POS", "0", class_name, func.qualified_signature,
+                add(CppMutant("LVR", "POS", "0", class_name, sig,
                               line_no, t, "0", tok.start, tok.end, "0"))
+                add(CppMutant("LVR", "POS", "NEG", class_name, sig,
+                              line_no, t, "-" + t, tok.start, tok.end, "-" + t))
 
 
 def _gen_std(text, op_mask, tokens, func, class_name, line_no, l_start, l_end, add):
@@ -299,6 +414,10 @@ def _gen_std(text, op_mask, tokens, func, class_name, line_no, l_start, l_end, a
         kind = "<CALL>"
     elif _STD_ASSIGN_RE.match(stripped_masked):
         kind = "<ASSIGN>"
+    else:
+        inc = _STD_INC_RE.match(stripped_masked)
+        if inc:
+            kind = "<INC>" if (inc.group(1) or inc.group(2)) == "++" else "<DEC>"
     if kind is None:
         return
     code_tokens = [t for t in tokens]
