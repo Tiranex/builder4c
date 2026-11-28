@@ -125,10 +125,31 @@ class FunctionBlock:
     close_brace_line: int # linea de la llave de cierre
     body_start_off: int   # offset del caracter tras la llave de apertura
     body_end_off: int     # offset de la llave de cierre
+    # firma con la clase a la que pertenece el metodo (C++): el calificador
+    # escrito en la cabecera (X::f) o, si se define dentro del cuerpo de la
+    # clase, la cadena de clases que lo contienen. Igual a `signature` si no
+    # hay clase.
+    qualified_signature: str = ""
+
+
+# palabras que forman parte de un tipo y nunca son el nombre del parametro
+_TYPE_WORDS = {"char", "short", "int", "long", "float", "double", "bool",
+               "void", "signed", "unsigned", "const", "volatile", "struct",
+               "union", "enum", "class", "typename", "auto", "wchar_t",
+               "char8_t", "char16_t", "char32_t", "size_t"}
+
+
+def _normalize_type(p: str) -> str:
+    """Un espacio entre palabras y ninguno junto a la puntuacion:
+    'const struct aws_hash_table *' -> 'const struct aws_hash_table*'."""
+    p = " ".join(p.split())
+    return re.sub(r"\s*(::|[*&,<>()\[\]])\s*", r"\1", p)
 
 
 def _normalize_params(params: str) -> str:
-    """'const std::string& s, int n' -> 'const std::string&,int'."""
+    """'const std::string& s, int n' -> 'const std::string&,int'.
+    Conserva un espacio entre las palabras de un tipo (unsigned char,
+    const struct x*) para no fusionarlas."""
     params = params.strip()
     if not params or params == "void":
         return ""
@@ -149,27 +170,51 @@ def _normalize_params(params: str) -> str:
     types = []
     for p in parts:
         p = " ".join(p.split())
-        # quita el nombre del parametro (ultimo identificador simple) y defaults
+        # quita el valor por defecto y el nombre del parametro (ultimo
+        # identificador, conservando los [] de un array)
         p = p.split("=")[0].strip()
-        m = re.match(r"^(.*?)\s*\b([A-Za-z_]\w*)$", p)
-        if m and m.group(1).strip():
-            p = m.group(1).strip()
-        types.append(p.replace(" ", ""))
+        m = re.match(r"^(.*?)\b([A-Za-z_]\w*)\s*((?:\[[^\]]*\]\s*)*)$", p)
+        if m and m.group(1).strip() and m.group(2) not in _TYPE_WORDS \
+                and not m.group(1).rstrip().endswith(("::", "<", ".")):
+            p = m.group(1).strip() + m.group(3).replace(" ", "")
+        types.append(_normalize_type(p))
     return ",".join(types)
+
+
+# cuerpo de una clase/struct/union con nombre (C++ y Java): sus metodos
+# llevan esa clase como calificador
+_CLASS_HEADER_RE = re.compile(
+    r"\b(?:class|struct|union|interface)\s+(?:[A-Za-z_]\w*\s+)*?([A-Za-z_]\w*)\s*"
+    r"(?:<[^{;]*>)?\s*(?:final\s*)?"
+    r"(?::[^{;]*|\s+(?:extends|implements)\s[^{;]*)?$")
+# clase anonima de Java: new Tipo<..>(args) {
+_ANON_CLASS_RE = re.compile(r"\bnew\s+[\w.$<>?,\s\[\]]+\([^;{}]*\)\s*$")
 
 
 def find_functions(text: str) -> List[FunctionBlock]:
     """Localiza bloques de funcion/metodo mediante emparejado de llaves sobre
-    el texto enmascarado. Heuristica valida para Java y C++ convencional."""
+    el texto enmascarado. Heuristica valida para Java y C++ convencional.
+
+    Cada llave abierta es una funcion, el cuerpo de una clase o un bloque.
+    Una cabecera `IDENT(args) {` dentro del cuerpo de una funcion (sin una
+    clase local de por medio) no es una funcion sino un bloque: p.ej. las
+    macros de iteracion de C `LY_ARRAY_FOR(arr, i) {`."""
     masked = mask_comments_and_strings(text)
     line_of = _line_index(text)
 
     functions: List[FunctionBlock] = []
-    stack: List[int] = []
+    # pila de llaves abiertas: (offset, tipo, nombre de clase, funcion)
+    stack: List[Tuple[int, str, Optional[str], Optional[FunctionBlock]]] = []
     # offset del ultimo delimitador que cierra una "cabecera" potencial
     last_boundary = 0
-    boundary_stack: List[int] = []
     depth_paren = 0
+
+    def inside_function() -> bool:
+        for _off, kind, _cls, _fn in reversed(stack):
+            if kind == "block":
+                continue
+            return kind == "function"
+        return False
 
     for i, ch in enumerate(masked):
         if ch == "(":
@@ -181,39 +226,51 @@ def find_functions(text: str) -> List[FunctionBlock]:
         elif ch == "{" and depth_paren == 0:
             header = text[last_boundary:i]
             header_masked = masked[last_boundary:i]
-            stack.append(i)
-            boundary_stack.append(last_boundary)
-            fn = _parse_function_header(header, header_masked)
-            if fn is not None:
-                name, sig, rel_off = fn
-                header_line = line_of[last_boundary + rel_off]
-                functions.append(FunctionBlock(
-                    name=name,
-                    signature=sig,
-                    header_line=header_line,
-                    open_brace_line=line_of[i],
-                    close_brace_line=-1,       # se rellena al cerrar
-                    body_start_off=i + 1,
-                    body_end_off=-1,
-                ))
-                functions[-1]._open_off = i    # marca temporal
+            kind, cls_name, block = "block", None, None
+            if _ANON_CLASS_RE.search(header_masked):
+                kind = "class"
+            else:
+                fn = None if inside_function() else \
+                    _parse_function_header(header, header_masked)
+                if fn is not None:
+                    name, sig, rel_off, qualifier = fn
+                    if not qualifier:
+                        qualifier = "::".join(c for _o, k, c, _f in stack
+                                              if k == "class" and c)
+                    block = FunctionBlock(
+                        name=name,
+                        signature=sig,
+                        header_line=line_of[last_boundary + rel_off],
+                        open_brace_line=line_of[i],
+                        close_brace_line=-1,       # se rellena al cerrar
+                        body_start_off=i + 1,
+                        body_end_off=-1,
+                        qualified_signature=f"{qualifier}::{sig}" if qualifier else sig,
+                    )
+                    functions.append(block)
+                    kind = "function"
+                else:
+                    cm = _CLASS_HEADER_RE.search(header_masked)
+                    if cm:
+                        kind, cls_name = "class", cm.group(1)
+            stack.append((i, kind, cls_name, block))
             last_boundary = i + 1
         elif ch == "}" and depth_paren == 0:
             if stack:
-                open_off = stack.pop()
-                boundary_stack.pop()
-                for f in functions:
-                    if getattr(f, "_open_off", None) == open_off:
-                        f.close_brace_line = line_of[i]
-                        f.body_end_off = i
+                _off, _kind, _cls, block = stack.pop()
+                if block is not None:
+                    block.close_brace_line = line_of[i]
+                    block.body_end_off = i
             last_boundary = i + 1
 
     return [f for f in functions if f.body_end_off != -1]
 
 
-def _parse_function_header(header: str, header_masked: str) -> Optional[Tuple[str, str, int]]:
+def _parse_function_header(header: str, header_masked: str
+                           ) -> Optional[Tuple[str, str, int, str]]:
     """Si `header` termina con la firma de una funcion devuelve
-    (nombre, firma_normalizada, offset_relativo_del_inicio).
+    (nombre, firma_normalizada, offset_relativo_del_inicio, calificador),
+    donde calificador es la parte `A::B` de `A::B::f(` (vacio si no hay).
 
     Se ancla desde el final: el ultimo `)` de la cabecera debe cerrar la
     lista de parametros (solo cualificadores despues) y justo antes del `(`
@@ -244,16 +301,18 @@ def _parse_function_header(header: str, header_masked: str) -> Optional[Tuple[st
     m = re.search(r"([~A-Za-z_][\w:~<>]*)\s*$", header_masked[:open_idx])
     if not m:
         return None
-    name = m.group(1).split("::")[-1]
+    full = m.group(1).lstrip(":")
+    name = full.split("::")[-1]
     if name in _NOT_FUNCTION_NAMES:
         return None
+    qualifier = full.rpartition("::")[0] if "::" in full else ""
     params = header[open_idx + 1:close_idx]
     signature = f"{name}({_normalize_params(params)})"
     # la firma empieza en la linea donde aparece el nombre de la funcion
     # (evita arrastrar includes o codigo previo dentro de la cabecera)
     rel_off = header.rfind("\n", 0, m.start(1)) + 1
     rel_off += len(header[rel_off:]) - len(header[rel_off:].lstrip())
-    return name, signature, rel_off
+    return name, signature, rel_off, qualifier
 
 
 def _line_index(text: str) -> List[int]:

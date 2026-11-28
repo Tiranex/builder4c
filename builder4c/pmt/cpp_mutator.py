@@ -236,28 +236,28 @@ def _gen_binary_ops(text, op_mask, tokens, func, class_name, line_no, add):
 
         for repl in table:
             if repl == "TRUE":
-                add(CppMutant(kind, op, "TRUE", class_name, func.signature,
+                add(CppMutant(kind, op, "TRUE", class_name, func.qualified_signature,
                               line_no, before, "true", expr_start, expr_end,
                               "true"))
             elif repl == "FALSE":
-                add(CppMutant(kind, op, "FALSE", class_name, func.signature,
+                add(CppMutant(kind, op, "FALSE", class_name, func.qualified_signature,
                               line_no, before, "false", expr_start, expr_end,
                               "false"))
             elif repl == "LHS":
-                add(CppMutant(kind, op, "LHS", class_name, func.signature,
+                add(CppMutant(kind, op, "LHS", class_name, func.qualified_signature,
                               line_no, before, lhs, expr_start, expr_end, lhs))
             elif repl == "RHS":
-                add(CppMutant(kind, op, "RHS", class_name, func.signature,
+                add(CppMutant(kind, op, "RHS", class_name, func.qualified_signature,
                               line_no, before, rhs, expr_start, expr_end, rhs))
             elif kind == "COR":
                 # cambio de conector: a || b -> a != (b), como Major
                 after = f"{lhs} {repl} ({rhs})"
-                add(CppMutant(kind, op, repl, class_name, func.signature,
+                add(CppMutant(kind, op, repl, class_name, func.qualified_signature,
                               line_no, before, after, expr_start, expr_end,
                               after))
             else:
                 after = f"{lhs} {repl} {rhs}"
-                add(CppMutant(kind, op, repl, class_name, func.signature,
+                add(CppMutant(kind, op, repl, class_name, func.qualified_signature,
                               line_no, before, after, tok.start, tok.end, repl))
 
 
@@ -267,10 +267,10 @@ def _gen_lvr(text, op_mask, tokens, func, class_name, line_no, add):
         if op_mask[tok.start:tok.end] != t:
             continue
         if t == "true":
-            add(CppMutant("LVR", "TRUE", "FALSE", class_name, func.signature,
+            add(CppMutant("LVR", "TRUE", "FALSE", class_name, func.qualified_signature,
                           line_no, "true", "false", tok.start, tok.end, "false"))
         elif t == "false":
-            add(CppMutant("LVR", "FALSE", "TRUE", class_name, func.signature,
+            add(CppMutant("LVR", "FALSE", "TRUE", class_name, func.qualified_signature,
                           line_no, "false", "true", tok.start, tok.end, "true"))
         elif re.fullmatch(r"\d[\w.]*", t):
             # evita mutar dimensiones de arrays o etiquetas case
@@ -283,10 +283,10 @@ def _gen_lvr(text, op_mask, tokens, func, class_name, line_no, add):
             except ValueError:
                 continue
             if num == 0:
-                add(CppMutant("LVR", "0", "1", class_name, func.signature,
+                add(CppMutant("LVR", "0", "1", class_name, func.qualified_signature,
                               line_no, t, "1", tok.start, tok.end, "1"))
             else:
-                add(CppMutant("LVR", "POS", "0", class_name, func.signature,
+                add(CppMutant("LVR", "POS", "0", class_name, func.qualified_signature,
                               line_no, t, "0", tok.start, tok.end, "0"))
 
 
@@ -307,5 +307,5 @@ def _gen_std(text, op_mask, tokens, func, class_name, line_no, l_start, l_end, a
     stmt_start = code_tokens[0].start
     stmt_end = code_tokens[-1].start  # conserva el ';'
     before = " ".join(text[stmt_start:stmt_end].split())
-    add(CppMutant("STD", kind, "<NO-OP>", class_name, func.signature,
+    add(CppMutant("STD", kind, "<NO-OP>", class_name, func.qualified_signature,
                   line_no, before, "<NO-OP>", stmt_start, stmt_end, ""))

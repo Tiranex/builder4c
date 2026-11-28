@@ -110,5 +110,109 @@ class MacroGeneratedTests(unittest.TestCase):
             self.assertIn("log_all(level);", code)
 
 
+MACRO_LOOP_C = """\
+static LY_ERR
+bits_add_item(uint32_t position, struct lysc_type_bits *type, char *bitmap)
+{
+    LY_ARRAY_COUNT_TYPE u;
+    struct lysc_type_bitenum_item *bit;
+
+    LY_ARRAY_FOR(type->bits, u) {
+        if (position == type->bits[u].position) {
+            bit = &type->bits[u];
+            break;
+        }
+    }
+    return LY_SUCCESS;
+}
+
+int other(int a) {
+    cJSON_ArrayForEach(value, cjson) {
+        a++;
+    }
+    return a;
+}
+"""
+
+LOCAL_CLASS_CPP = """\
+int outer(int a) {
+    struct Local {
+        int twice(int x) {
+            return x * 2;
+        }
+    };
+    return Local().twice(a);
+}
+"""
+
+MEMBERS_CPP = """\
+namespace Catch {
+    bool TrackerBase::isComplete() const {
+        return m_runState == CompletedSuccessfully;
+    }
+
+    struct SectionTracker : TrackerBase {
+        bool isComplete() const {
+            return m_complete;
+        }
+        struct Inner {
+            int depth(int n) {
+                return n + 1;
+            }
+        };
+    };
+
+    void hexEscapeChar(std::ostream& os, unsigned char c) {
+        os << c;
+    }
+}
+
+int aws_hash_table_eq(const struct aws_hash_table *a, const struct aws_hash_table *b,
+                      aws_hash_callback_eq_fn *value_eq) {
+    return a == b;
+}
+
+void sized(char buf[16], std::string, const char * const *argv) {
+    buf[0] = 0;
+}
+"""
+
+
+class FunctionDetection(unittest.TestCase):
+    def test_macro_loop_is_not_a_function(self):
+        from pmt.source_extract import find_functions
+        names = [f.name for f in find_functions(MACRO_LOOP_C)]
+        self.assertEqual(names, ["bits_add_item", "other"])
+        # un mutante dentro del bucle pertenece a la funcion entera
+        e = extract_enclosing_method(MACRO_LOOP_C, 9)
+        self.assertEqual((e.start_line, e.end_line), (2, 13))
+        self.assertEqual(9 - e.start_line, 7)
+        e = extract_enclosing_method(MACRO_LOOP_C, 18)
+        self.assertEqual(e.lines[0], "int other(int a) {")
+
+    def test_local_class_method_is_still_a_function(self):
+        from pmt.source_extract import find_functions
+        funcs = {f.name: f for f in find_functions(LOCAL_CLASS_CPP)}
+        self.assertEqual(set(funcs), {"outer", "twice"})
+        self.assertEqual(funcs["twice"].qualified_signature, "Local::twice(int)")
+        e = extract_enclosing_method(LOCAL_CLASS_CPP, 4)
+        self.assertEqual(e.lines[0], "int twice(int x) {")
+
+    def test_qualified_signatures_and_param_types(self):
+        from pmt.source_extract import find_functions
+        sigs = [f.qualified_signature for f in find_functions(MEMBERS_CPP)]
+        self.assertEqual(sigs, [
+            "TrackerBase::isComplete()",
+            "SectionTracker::isComplete()",
+            "SectionTracker::Inner::depth(int)",
+            "hexEscapeChar(std::ostream&,unsigned char)",
+            "aws_hash_table_eq(const struct aws_hash_table*,const struct aws_hash_table*,"
+            "aws_hash_callback_eq_fn*)",
+            "sized(char[16],std::string,const char*const*)",
+        ])
+        # la firma sin calificar se mantiene (enlace de tests por nombre)
+        self.assertEqual(find_functions(MEMBERS_CPP)[0].signature, "isComplete()")
+
+
 if __name__ == "__main__":
     unittest.main()
