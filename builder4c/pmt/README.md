@@ -87,14 +87,21 @@ todas las columnas derivables coinciden al 100 %. Diferencias documentadas:
 - `major_format.py` — E/S de los ficheros en bruto (formato Major exacto)
 - `source_extract.py` — extraccion de metodos/funciones + tokenizador PMT
 - `dataset.py` / `build_dataset.py` — dataset final (19 columnas + test_map)
-- `cpp_mutator.py` — operadores ROR/AOR/COR/LVR/STD sobre C++ textual
+- `cpp_mutator.py` — operadores ROR/AOR/COR/LVR/STD sobre C++ textual,
+  con las variantes de Major: ROR (3 por operador), AOR, COR (`&&`/`||` →
+  `==`/`!=`, LHS, RHS, TRUE/FALSE, y condicion simple de `if`/`while` →
+  TRUE/FALSE), LVR (`true`↔`false`, `0`→POS/NEG, POS→`0`/NEG, NEG→`0`/POS)
+  y STD (`<CALL>`, `<ASSIGN>`, `<INC>`, `<DEC>` → `<NO-OP>`). `Method` es
+  `nombre(tipos)` con los tipos normalizados (`const struct x*`,
+  `unsigned char`) y, en C++, la clase del metodo (`TrackerBase::isComplete()`)
 - `coverage_gcov.py` — matriz test↔linea con gcov (`collect_coverage`: binario
   propio + `.gcov` de texto, demo; `collect_coverage_json`: proyectos
   CMake/ctest via `gcov --json-format`, incluye cabeceras; se activa con
   `"coverage": {"mode": "gcov_json", ...}` en `mutation.json`)
 - `mutation_runner.py` — orquestador de la mutacion C++ (con cobertura:
-  solo tests que cubren las fuentes, solo mutantes en lineas cubiertas,
-  muestreo uniforme de candidatos hasta `--max-mutants`)
+  solo tests que cubren las fuentes, solo mutantes en lineas cubiertas;
+  `--max-mutants N` muestrea uniformemente N candidatos, `0` los procesa
+  todos, que es lo que usan los proyectos con `versions.json`)
 - `batch_projects.py` — batch sobre `projects_v1` (CMake/ctest + build
   instrumentado para cobertura; `--only`, `--project-budget`,
   `--max-mutants`, `--version`/`--all-versions`); ver `../GUIA_UBUNTU.md`
@@ -106,6 +113,7 @@ todas las columnas derivables coinciden al 100 %. Diferencias documentadas:
   version) en `pmt_dataset_meta.json`
 - `test_source_map.py` — enlace test de ctest → codigo del caso de prueba
   (ver siguiente seccion)
+- `test_naming.py` — nombre de cada test en el dataset (`<fichero>.<caso>`)
 - `validate_reference.py` — verificacion contra el dataset Java publicado
 - `verify_dataset.py` — verificacion estatica y por reejecucion de un
   dataset generado (ver seccion propia)
@@ -117,8 +125,15 @@ Tests unitarios: `python3 -m unittest discover -s tests_pmt` (desde `builder4c/`
 
 ## Enlace test ctest → codigo del caso de prueba
 
-En los proyectos reales el "test" es cada entrada de `ctest -N`
-(`ctest.<Proyecto>.<nombre ctest>` en el dataset). `test_source_map.py`
+En los proyectos reales el "test" es cada entrada de `ctest -N` (o cada
+caso, ver *Expansion*). En el `testMap.csv` raw se guarda el nombre con el
+que se ejecuta (`ctest.<Proyecto>[<test ctest>]`); en el dataset
+(`TestMethod`, `Tests`...) el nombre es `<fichero del test>.<caso>`, como
+`paquete.ClaseTest.metodo` en Java (`tests.hash_table_test.test_hash_table_eq`,
+`tests.utests.schema.test_schema_stmts.test_identity`): la "clase" es la ruta
+del fichero que define el test, la parte de metodo no lleva puntos (`.` →
+`_`) y los duplicados se numeran (`pmt/test_naming.py`); sin fichero
+enlazado se mantiene `ctest.<Proyecto>`. `test_source_map.py`
 resuelve donde vive su codigo combinando `ctest --show-only=json-v1`
 (comando y argumentos de cada test) con un indice de los ficheros de test
 del repo:
@@ -130,6 +145,9 @@ del repo:
 | `test_macro` | macro propia con cuerpo `XXX_TEST_CASE(nombre) {` | ese bloque |
 | `gtest_filter` | `--gtest_filter=Suite.Name` o nombre `Suite.Name` | `TEST(Suite, Name)` |
 | `subtest` | id expandido `<test>/<funcion>` (ver abajo) | esa funcion |
+| `subtest_other_file` | la funcion registrada (`UTEST(fn)` en el `main()`) se define en otro `.c` del mismo binario | esa funcion |
+| `subtest_unresolved` | registrada pero sin definicion localizable | sin codigo (`none`), nunca el `main()` |
+| `registered_function` | Catch2 `REGISTER_TEST_CASE(fn, "nombre")` | funcion `fn` |
 | `script` | comando python/bash con un fichero del repo | fichero |
 | `aws_test_macro` | test generado por una macro con `##` (`DEFINE_*_TEST(fn, ...)`) | invocacion + `#define` expandido + funciones argumento (`macro`) |
 | `exe_stem` | ejecutable `utest_x` / `x_test` (o un argumento: `regress_fuzz_<x>`) ↔ fichero de test | fichero |
@@ -146,7 +164,7 @@ llave final) y escribe `<P>_<v>_test_sources.csv` con una columna
 
 **Expansion en sub-tests** (`test_expansion` en `mutation.json` /
 `pmt_overrides.json`): cuando un test de ctest es un binario con muchos
-casos, cada caso pasa a ser un test del dataset (`ctest.<P>.<test>/<caso>`)
+casos, cada caso pasa a ser un test (`<test>/<caso>` en el testMap raw)
 con enlace a su funcion:
 
 | Modo | Listado de casos | Ejecucion de un caso |
@@ -187,10 +205,23 @@ nunca un enlace previo; despues `pmt.build_dataset` regenera los CSV.
 con los fuentes mutados y los ficheros de test en el commit, CSV
 concatenados y reporte).
 
-El runner guarda ademas `raw/mutant_locations.csv` (offsets exactos de cada
-mutante: `mutants.log`, como en Major, solo guarda la linea) y procesa los
-mutantes muestreados en orden aleatorio determinista cuando hay deadline,
-para que un corte por tiempo no deje fuera los ultimos ficheros.
+El runner guarda ademas `raw/mutant_locations.csv` (posicion exacta de cada
+mutante: `mutants.log`, como en Major, solo guarda la linea; `StartOff` y
+`EndOff` son offsets de **caracteres** del fichero leido como UTF-8, no de
+bytes) y procesa los mutantes en orden aleatorio determinista cuando hay
+deadline, para que un corte por tiempo no deje fuera los ultimos ficheros.
+`raw/meta.json` anade `candidates`, `discarded_no_compile`,
+`discarded_budget` (mutantes cuya matriz no se completo en
+`mutant_budget_s`), `partial`/`partial_reason` (el deadline corto la fase de
+mutacion; `verify_dataset` lo da como error) y `tool_commit` (commit de
+builder4c: `PMT_TOOL_COMMIT`, fichero `TOOL_COMMIT` o `git rev-parse`).
+
+`mutants.log` conserva los `::` de C++ en la localizacion
+(`src.x@Clase::metodo(std::string)`): el lector la delimita hasta el primer
+`:<linea>:`. Los campos `from`/`to` nunca llevan `:`. En COR sobre una
+condicion simple la etiqueta sigue la convencion del `mutants.log` de Major:
+`to=TRUE` con `After=false` y `to=FALSE` con `After=true` (el codigo
+ejecutado es siempre el de `After`).
 
 ## Varias versiones por proyecto (cross-version)
 
@@ -237,7 +268,10 @@ python3 -m pmt.verify_dataset --projects projects_v1 --replay 25     --project-d
   killMap/covMap, SrcMethodKey, MutSrcLineNo, Body, SrcLines, Before/After,
   BeforePMT/AfterPMT, tests existentes, test_sources con fichero/linea
   validos, commit = el de su version en `versions.json` o, sin version,
-  `commit_hash` de `project.json`).
+  `commit_hash` de `project.json`). Ademas son errores: una misma funcion
+  (`Class`, `Method`) con varias `SrcMethodKey`, un `TestMethodCode` que es
+  el `main()` que registra el test, un `Method` distinto del de
+  `mutants.log` y una ejecucion parcial (`partial` en `meta.json`).
 - **Dinamica** (`--replay N`, dentro del contenedor): reaplica N mutantes
   `KILLED` y N `SURVIVED` en sus offsets exactos, recompila y reejecuta sus
   tests: los `KILLED` deben volver a fallar y los `SURVIVED` pasar.

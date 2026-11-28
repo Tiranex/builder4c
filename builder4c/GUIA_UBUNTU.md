@@ -201,9 +201,9 @@ proyecto (tienen prioridad sobre `--max-mutants` y los valores por defecto):
   "sources": ["source/hash_table.c", "source/uri.c"],
   "max_sources": 3,
   "max_tests": 0,
-  "max_mutants": 1500,
+  "max_mutants": 0,
   "mutant_budget_s": 600,
-  "mutation_deadline_s": 14400,
+  "mutation_deadline_s": 43200,
   "coverage_max_tests": 600,
   "coverage_deadline_s": 2400,
   "test_expansion": "cmocka",
@@ -215,7 +215,11 @@ proyecto (tienen prioridad sobre `--max-mutants` y los valores por defecto):
   heurística de `max_sources` ficheros (excluye `*_test.c` y similares).
 - `max_tests`: tests que cubren las fuentes que se usan (0 = todos).
 - `max_mutants`, `mutant_budget_s`, `mutation_deadline_s`: mutantes
-  muestreados, presupuesto por mutante y tope de la fase de mutación.
+  muestreados (0 = todos los candidatos en líneas cubiertas, con todas sus
+  variantes, como Major; es lo que usan aws-c-common, libyang y Catch2),
+  presupuesto por mutante y tope de la fase de mutación (si se alcanza, la
+  versión queda marcada `partial` en `meta.json` y `verify_dataset` la da
+  como error).
 - `coverage_max_tests`, `coverage_deadline_s`: tests medidos con gcov y tope
   de esa fase.
 - `test_expansion`: `"cmocka"`, `"gtest"` o `"catch2"` para convertir cada
@@ -283,6 +287,17 @@ python3 -m pmt.publish_dataset --dest ../dataset_versions --run out_ver_ly_a ...
 
 `PMT_BUILD_JOBS` limita los procesos de `ninja` (por defecto usa todos los
 núcleos) y `PMT_CMOCKA_PRELOAD` (fijado por `native/env.sh`) apunta al shim.
+`STREAMS` (variable de `launch_when_idle.sh`) define las tandas: una por
+línea, `nombre proyecto id id...`; las versiones de una tanda van una detrás
+de otra. Cada versión en curso ocupa en disco su checkout y sus dos builds
+(normal y de cobertura): unos 0,3 GB en libyang y aws-c-common y algo más en
+Catch2, y se borran al terminar si la verificación da OK.
+
+El código se copia al servidor sin `.git` (por ejemplo con `git archive`);
+para que `meta.json` registre con qué versión de la herramienta se generó
+cada versión del dataset, se escribe el commit en `builder4c/TOOL_COMMIT`
+(o se exporta `PMT_TOOL_COMMIT`). `git archive` desde Windows no conserva el
+bit de ejecución: tras copiar, `find . -name "*.sh" -exec chmod +x {} +`.
 Solo se conserva el directorio de trabajo de una versión si su
 verificación falla, para poder investigarla.
 
