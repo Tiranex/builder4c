@@ -40,12 +40,15 @@ class MutantRecord:
         return f"{self.class_name}@{self.method}" if self.method else self.class_name
 
     def to_log_line(self) -> str:
-        # el formato separa campos por ':' -> las firmas C++ no pueden llevar
-        # '::' (std::string -> std.string, como un paquete Java)
-        location = self.qualified_location.replace("::", ".")
+        # el formato separa campos por ':'. La localizacion conserva los '::'
+        # de C++ (Clase::metodo, std::string): el lector la delimita hasta el
+        # primer ':<linea>:'. from/to son campos simples sin ':' (una
+        # condicion C++ con '::' se escribe con '.', como un paquete Java)
+        frm = self.from_desc.replace("::", ".")
+        to = self.to_desc.replace("::", ".")
         return (
-            f"{self.mutant_no}:{self.operator}:{self.from_desc}:{self.to_desc}:"
-            f"{location}:{self.line}:{self.before}{MUTATION_SEP}{self.after}"
+            f"{self.mutant_no}:{self.operator}:{frm}:{to}:"
+            f"{self.qualified_location}:{self.line}:{self.before}{MUTATION_SEP}{self.after}"
         )
 
 

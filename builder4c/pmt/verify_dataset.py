@@ -144,14 +144,19 @@ def mutant_lines(raw: Path) -> Dict[int, Dict[str, object]]:
         if not line.strip():
             continue
         head, _, after = line.partition(" |==> ")
-        parts = head.split(":", 6)
-        if len(parts) < 7:
+        # la firma C++ puede llevar '::' (Clase::metodo, std::string): la
+        # localizacion llega hasta el primer ':<linea>:'
+        m = _MUTANT_HEAD_RE.match(head)
+        if not m:
             continue
-        no, op, _frm, _to, cls_meth, ln, before = parts
-        cls = cls_meth.split("@", 1)[0]
-        out[int(no)] = {"op": op, "class": cls, "line": int(ln),
+        no, op, _frm, _to, cls_meth, ln, before = m.groups()
+        cls, _, meth = cls_meth.partition("@")
+        out[int(no)] = {"op": op, "class": cls, "method": meth, "line": int(ln),
                         "before": before, "after": after}
     return out
+
+
+_MUTANT_HEAD_RE = re.compile(r"^(\d+):([^:]+):([^:]*):([^:]*):(.+?):(\d+):(.*)$", re.S)
 
 
 def literal_list(text: str) -> Optional[List[str]]:
