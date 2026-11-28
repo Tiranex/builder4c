@@ -212,6 +212,17 @@ def test_code_from_source(repo_root: Path, ts) -> Optional[List[str]]:
         extracted = None
         if ts.line:
             extracted = extract_enclosing_method(text, ts.line)
+        # solo cuando `function` es el nombre de una funcion C/C++ (no el
+        # nombre de un TEST_CASE de Catch2 o de un caso gtest)
+        fn = ts.function if ts.strategy in (
+            "subtest", "subtest_other_file", "aws_test_case", "registered_function") \
+            and ts.function.isidentifier() else ""
+        if extracted is not None and fn and not _mentions(extracted.lines[:3], fn):
+            # la linea cae en otra funcion (p.ej. el main() que registra el
+            # test): mejor la funcion por nombre que un codigo equivocado
+            extracted = extract_named_method(text, fn)
+            if extracted is None:
+                return None
         if extracted is None and ts.function:
             extracted = extract_named_method(text, ts.function)
         if extracted is not None:
@@ -226,6 +237,11 @@ def test_code_from_source(repo_root: Path, ts) -> Optional[List[str]]:
     if ts.granularity == "file":
         return [l.strip() for l in text.splitlines()]
     return None
+
+
+def _mentions(lines: List[str], name: str) -> bool:
+    import re
+    return any(re.search(r"\b" + re.escape(name) + r"\b", l) for l in lines)
 
 
 def _balanced_block(lines: List[str], start: int) -> List[str]:

@@ -437,3 +437,93 @@ class Catch2GranularityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+SCHEMA_MAIN_C = """\
+#include "test_schema.h"
+
+int
+main(void)
+{
+    const struct CMUnitTest tests[] = {
+        /** test_schema_stmts.c */
+        UTEST(test_identity),
+        UTEST(test_missing),
+    };
+    return cmocka_run_group_tests(tests, NULL, NULL);
+}
+"""
+
+SCHEMA_STMTS_C = """\
+#include "test_schema.h"
+
+void
+test_identity(void **state)
+{
+    assert_int_equal(1, 1);
+}
+"""
+
+SCHEMA_H = "void test_identity(void **state);\n"
+
+REGISTERED_CPP = """\
+namespace {
+    static void manuallyRegisteredTestFunction() {
+        SUCCEED( "was called" );
+    }
+
+    struct AutoTestReg {
+        AutoTestReg() {
+            REGISTER_TEST_CASE(manuallyRegisteredTestFunction, "ManuallyRegistered");
+        }
+    };
+}
+"""
+
+
+class TestDefinedInOtherFile(unittest.TestCase):
+    """main() registra UTEST(x) pero x se define en otro .c del binario."""
+
+    def test_cmocka_function_in_sibling_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            d = repo / "tests" / "utests" / "schema"
+            d.mkdir(parents=True)
+            (d / "test_schema.c").write_text(SCHEMA_MAIN_C, encoding="utf-8")
+            (d / "test_schema_stmts.c").write_text(SCHEMA_STMTS_C, encoding="utf-8")
+            (d / "test_schema.h").write_text(SCHEMA_H, encoding="utf-8")
+            index = TestIndex(repo)
+            ct = CtestTest("utest_schema", ["/b/tests/utest_schema"])
+            ts = resolve_test("utest_schema/test_identity", ct, index)
+            self.assertEqual((ts.file, ts.line, ts.granularity, ts.strategy),
+                             ("tests/utests/schema/test_schema_stmts.c", 4,
+                              "function", "subtest_other_file"))
+            code = test_code_from_source(repo, ts) or []
+            self.assertEqual(code[0], "test_identity(void **state)")
+            # registrado pero sin definicion: sin codigo, nunca el main()
+            ts = resolve_test("utest_schema/test_missing", ct, index)
+            self.assertEqual((ts.granularity, ts.strategy), ("none", "subtest_unresolved"))
+            self.assertIsNone(test_code_from_source(repo, ts))
+
+    def test_code_is_never_the_registering_main(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "t.c").write_text(SCHEMA_MAIN_C, encoding="utf-8")
+            ts = TestSource(test="u/test_identity", file="t.c", line=9,
+                            function="test_identity", granularity="function",
+                            strategy="subtest")
+            self.assertIsNone(test_code_from_source(repo, ts))
+
+    def test_catch2_registered_function(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "tests").mkdir()
+            (repo / "tests" / "Misc.tests.cpp").write_text(REGISTERED_CPP, encoding="utf-8")
+            index = TestIndex(repo)
+            index.listed["RunTests/ManuallyRegistered"] = (
+                "tests/Misc.tests.cpp", 8, "ManuallyRegistered")
+            ts = resolve_test("RunTests/ManuallyRegistered", None, index)
+            self.assertEqual((ts.line, ts.function, ts.strategy),
+                             (2, "manuallyRegisteredTestFunction", "registered_function"))
+            code = test_code_from_source(repo, ts) or []
+            self.assertEqual(code[0], "static void manuallyRegisteredTestFunction() {")

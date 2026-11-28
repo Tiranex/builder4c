@@ -138,8 +138,12 @@ def write_test_sources_sidecar(raw_dir: Path, out_dir: Path, prefix: str) -> Non
         ts = sources.get(test_no)
         if ts is None:
             continue
+        # test generado por una macro sin funciones como argumento: su
+        # "funcion" es el propio caso generado
+        function = ts.function or (ts.test.rpartition("/")[2]
+                                   if ts.granularity == "macro" else "")
         rows.append([dotted_test_name(test_names[test_no]), ts.file, ts.line,
-                     ts.function, ts.granularity,
+                     function, ts.granularity,
                      ts.sections if ts.granularity == "section" else "",
                      ts.strategy, ts.command,
                      source_url(meta.get("repo_url", ""), meta.get("commit", ""),

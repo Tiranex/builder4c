@@ -90,6 +90,8 @@ _AWS_IN_DEFINE_RE = re.compile(r"\bAWS_TEST_CASE\w*\s*\(\s*([\w#\s]+?)\s*,")
 # macros propias de cada proyecto que definen un caso con cuerpo: CBOR_TEST_CASE(x) {
 _MACRO_CASE_RE = re.compile(r"\b(\w*TEST\w*)\s*\(\s*(\w+)\s*\)\s*\{")
 _CMOCKA_RE = re.compile(r"\b(?:UTEST|cmocka_unit_test\w*)\s*\(\s*(\w+)")
+# Catch2: caso registrado en tiempo de ejecucion con una funcion libre
+_REGISTERED_RE = re.compile(r"\b(?:REGISTER_TEST_CASE|METHOD_AS_TEST_CASE)\s*\(\s*([\w:&]+)")
 _NUTS_RE = re.compile(r"\{\s*\"[^\"]+\"\s*,\s*(\w+)\s*\}")   # NUTS_TESTS de nng
 _TEST_FILE_HINT_RE = re.compile(r"(^|/)(tests?|testing|unittests?|utests?|selftest)(/|$)", re.I)
 
@@ -187,6 +189,7 @@ class TestIndex:
         self.macro_generated: Dict[str, Tuple[str, int, List[str], str]] = {}
         self.subtests: Dict[str, List[Tuple[str, int]]] = {}  # file -> [(fn, line)]
         self.stems: Dict[str, List[str]] = {}               # stem -> [files]
+        self.files: List[str] = []                          # todos los fuentes indexados
         self._text_cache: Dict[str, str] = {}
         self._build()
 
@@ -215,6 +218,7 @@ class TestIndex:
                 text = path.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
+            self.files.append(rel)
             is_test_file = False
             for m in _AWS_RE.finditer(text):
                 args = [a.strip() for a in m.group(2).split(",")]
@@ -321,6 +325,26 @@ class TestIndex:
                 return _line_of(text, m.start())
         return default
 
+    def find_definition(self, fn: str, near: str = "") -> Optional[Tuple[str, int]]:
+        """(fichero, linea) de la definicion de `fn` en otro fichero del repo.
+        Para tests cmocka cuyo main() registra funciones definidas en otros
+        .c del mismo binario (libyang: test_schema.c registra UTEST(x) y x
+        vive en test_schema_stmts.c). Busca primero junto a `near`, luego
+        en directorios de tests y por ultimo en el resto."""
+        near_dir = near.rpartition("/")[0]
+
+        def order(rel: str):
+            return (rel.rpartition("/")[0] != near_dir,
+                    0 if _TEST_FILE_HINT_RE.search(rel) else 1, len(rel), rel)
+
+        for rel in sorted(self.files, key=order):
+            if rel == near or fn not in self.text(rel):
+                continue
+            line = self.function_line(rel, fn)
+            if line:
+                return rel, line
+        return None
+
     def files_for_stem(self, stem: str) -> List[str]:
         stem = stem.lower()
         bases = [stem]
@@ -377,20 +401,45 @@ def resolve_test(test_id: str, ctest: Optional[CtestTest], index: TestIndex) -> 
         rel, line, name = index.listed[test_id]
         ts.file, ts.line, ts.function = rel, line, name
         ts.granularity, ts.strategy = "function", "subtest"
+        # caso registrado a mano (REGISTER_TEST_CASE(fn, "nombre")): la
+        # linea que da el binario es la del registro; el test es `fn`
+        lines = index.text(rel).splitlines()
+        if 1 <= line <= len(lines):
+            m = _REGISTERED_RE.search(lines[line - 1])
+            if m:
+                fn = m.group(1).split("::")[-1]
+                fn_line = index.function_line(rel, fn)
+                if fn_line:
+                    ts.line, ts.function = fn_line, fn
+                    ts.strategy = "registered_function"
         return ts
 
-    # subtest expandido: la funcion vive en el fichero del ejecutable
+    # subtest expandido: la funcion vive en el fichero del ejecutable (o en
+    # otro .c del mismo binario que el main() registra)
     if sub:
         files = index.files_for_stem(ctest.exe_stem) if ctest else []
         if not files:
             files = index.files_for_stem(base)
         for rel in files:
             fns = dict(index.subtests.get(rel, []))
-            if sub in fns or index.function_line(rel, sub):
-                ts.file, ts.function = rel, sub
-                ts.line = index.function_line(rel, sub, fns.get(sub, 0))
+            line = index.function_line(rel, sub)
+            if not (sub in fns or line):
+                continue
+            ts.function = sub
+            if line:
+                ts.file, ts.line = rel, line
                 ts.granularity, ts.strategy = "function", "subtest"
                 return ts
+            found = index.find_definition(sub, near=rel)
+            if found:
+                ts.file, ts.line = found
+                ts.granularity, ts.strategy = "function", "subtest_other_file"
+                return ts
+            # registrado pero sin definicion localizable: sin codigo, antes
+            # que dar el main() que lo registra
+            ts.file, ts.line = rel, fns.get(sub, 0)
+            ts.granularity, ts.strategy = "none", "subtest_unresolved"
+            return ts
         if "." in sub and sub in index.gtest:
             rel, line = index.gtest[sub]
             ts.file, ts.line, ts.function = rel, line, sub
