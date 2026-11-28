@@ -38,6 +38,7 @@ Uso (desde builder4c/):
 import argparse
 import json
 import logging
+import os
 import re
 import shlex
 import subprocess
@@ -71,6 +72,26 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
 BUILD_TIMEOUT_S = 300
+
+
+def tool_commit() -> str:
+    """Commit de builder4c que genera el raw (reproducibilidad): variable
+    PMT_TOOL_COMMIT, fichero builder4c/TOOL_COMMIT (copias sin .git, como
+    la del servidor) o git rev-parse."""
+    if os.environ.get("PMT_TOOL_COMMIT"):
+        return os.environ["PMT_TOOL_COMMIT"].strip()
+    here = Path(__file__).resolve().parent.parent
+    marker = here / "TOOL_COMMIT"
+    if marker.is_file():
+        return marker.read_text(encoding="utf-8").strip()
+    try:
+        r = subprocess.run(["git", "-C", str(here), "rev-parse", "HEAD"],
+                           capture_output=True, text=True, timeout=10)
+        dirty = subprocess.run(["git", "-C", str(here), "status", "--porcelain", "--", "pmt"],
+                               capture_output=True, text=True, timeout=10).stdout.strip()
+        return r.stdout.strip() + ("-dirty" if dirty else "") if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def class_name_for(path: str) -> str:
@@ -404,7 +425,9 @@ def main(argv=None) -> int:
     cov_pairs: List[Tuple[int, int]] = []
     kill_triples: List[Tuple[int, int, str]] = []
     status_by_mutant: Dict[int, str] = {}
-    discarded = 0
+    discarded = 0          # no compilan
+    discarded_budget = 0   # fuera de presupuesto por mutante (matriz incompleta)
+    partial_reason = ""    # el deadline corto la fase de mutacion
     next_no = 1
 
     deadline = (t1 + args.deadline_s) if args.deadline_s else None
@@ -448,6 +471,9 @@ def main(argv=None) -> int:
         if deadline and time.time() > deadline:
             logger.warning("deadline de analisis alcanzado: se detiene el "
                            "procesado de mutantes (parcial)")
+            partial_reason = (f"deadline de {args.deadline_s}s: procesados "
+                              f"{next_no - 1 + discarded + discarded_budget} de "
+                              f"{len(candidates)} candidatos")
             break
         mutated = apply_mutant(original[src], mut)
         src_path = root / src
@@ -512,7 +538,7 @@ def main(argv=None) -> int:
             if over_budget:
                 # matriz incompleta: el mutante se descarta entero para no
                 # contaminar covMap/killMap con datos parciales
-                discarded += 1
+                discarded_budget += 1
                 logger.warning("mutante %s:%d fuera de presupuesto: descartado",
                                src, mut.line)
                 continue
@@ -579,6 +605,12 @@ def main(argv=None) -> int:
         "test_expansion": test_expansion or None,
         "max_mutants": args.max_mutants or None,
         "deadline_s": args.deadline_s or None,
+        "candidates": len(candidates),
+        "discarded_no_compile": discarded,
+        "discarded_budget": discarded_budget,
+        "partial": bool(partial_reason),
+        "partial_reason": partial_reason,
+        "tool_commit": tool_commit(),
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
     })
     (out_dir / "meta.json").write_text(
@@ -599,9 +631,12 @@ def main(argv=None) -> int:
     if parallel_only_fail:
         logger.info("%d fallos solo en paralelo corregidos al reejecutar el test solo",
                     parallel_only_fail)
-    logger.info("hecho: %d mutantes validos (%d descartados por no compilar), "
-                "%d cubiertos, %d muertos, %d vivos",
-                len(records), discarded, len(covered), len(killed), len(live))
+    logger.info("hecho: %d mutantes validos (%d descartados por no compilar, "
+                "%d fuera de presupuesto), %d cubiertos, %d muertos, %d vivos",
+                len(records), discarded, discarded_budget, len(covered),
+                len(killed), len(live))
+    if partial_reason:
+        logger.warning("EJECUCION PARCIAL: %s", partial_reason)
     logger.info("raw escrito en %s", out_dir)
     return 0
 

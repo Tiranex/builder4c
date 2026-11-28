@@ -400,7 +400,8 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     if smoke:
         # prueba de humo: mismo camino completo, limites minimos
         max_tests = min(max_tests or 10, 10)
-        max_mutants = min(max_mutants, 5)
+        # max_mutants=0 es 'sin limite': en el humo siguen siendo 5
+        max_mutants = min(max_mutants, 5) if max_mutants else 5
         cov_max_tests = min(cov_max_tests, 40)
         mutation_deadline = min(mutation_deadline, 900)
         progress.log("  modo --smoke: 10 tests, 5 mutantes, 40 tests de cobertura")
@@ -638,6 +639,14 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     result.tests = max(test_map_lines, 0)
     progress.log(f"  mutacion: {gen} mutantes, {cov} cubiertos, "
                  f"{kil} muertos, {liv} vivos")
+    raw_meta_path = raw_dir / "meta.json"
+    if raw_meta_path.is_file():
+        raw_meta = json.loads(raw_meta_path.read_text(encoding="utf-8"))
+        if raw_meta.get("partial"):
+            # el deadline corto la mutacion: la version queda incompleta
+            # (verify_dataset lo marca como error)
+            result.detail = f"PARCIAL: {raw_meta.get('partial_reason', '')}"
+            progress.log(f"  AVISO ejecucion parcial: {raw_meta.get('partial_reason', '')}")
 
     # 7. dataset final
     result.stage = "dataset"

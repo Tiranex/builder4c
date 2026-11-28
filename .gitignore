@@ -47,3 +47,6 @@ dataset_versions/
 .mcp.json
 nuevo_dataset.zip
 *.zip
+
+# commit de builder4c en copias sin .git (servidor)
+builder4c/TOOL_COMMIT
