@@ -221,6 +221,25 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       de los EXC salían TIME (corregido con `docker/nodump.c`). Rutas del
       servidor reescritas a `/pmt_work/` y `/work/builder4c/` como en Docker.
       README y `verification.md` generados a partir de los datos.
+- [x] **Mejoras de fidelidad y dataset completo sin muestreo (2026-11-29)**:
+      extractor con brace-stack (bloques de macro dentro de funciones no son
+      funciones; clase C++ y tipos normalizados en `Method`, `::` conservado
+      en `mutants.log`); variantes de Major que faltaban (LVR 0/POS/NEG, COR
+      de condición simple con la convención TRUE↔`After=false` del dataset
+      Java, STD `<INC>/<DEC>`); `Before/After` con el espaciado del fuente;
+      tests UTEST definidos en otro fichero del binario (libyang) y
+      `REGISTER_TEST_CASE` de Catch2; nombre de test `<fichero>.<caso>`
+      (`pmt/test_naming.py`, `CtestId` en el sidecar); `meta.json` con
+      candidatos, descartes por compilación y por presupuesto, `partial` y
+      `tool_commit`; `verify_dataset` comprueba `main()`, ventanas de método,
+      `Method` vs `mutants.log` y ejecuciones parciales. 67 tests en
+      `tests_pmt/`. Relanzadas las 14 versiones sin `max_mutants` (8 tandas,
+      ~10 h de reloj, código en 5c39d1c): **51.704 mutantes** (30.356 KILLED /
+      21.348 SURVIVED) de 73.901 candidatos (22.174 no compilan, 23 fuera de
+      presupuesto), 6.461 tests con código; las 14 `verify_dataset --replay
+      20` OK. `dataset_versions/` (~1,4 GB) sustituido; el anterior queda en
+      `dataset_versions.zip`. Documentación en `DATASET.md` (raíz, copiado
+      también dentro del dataset).
 
 ## Resultados de la demo (Demo_1)
 
