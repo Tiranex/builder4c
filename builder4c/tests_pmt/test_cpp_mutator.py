@@ -139,5 +139,27 @@ class SourceSpacing(unittest.TestCase):
         self.assertIn(("<", "<=", "c <  0xC0", "c <=  0xC0"), ror)
 
 
+class NullComparison(unittest.TestCase):
+    """Como Major con referencias (x == null): solo TRUE/FALSE."""
+
+    def test_pointer_against_null_only_true_false(self):
+        src = ("int f(int *p, int *q) {\n"
+               "    if (p == NULL) return 1;\n"
+               "    if (nullptr != q) return 2;\n"
+               "    return p == (void *)0;\n"
+               "}\n")
+        self.assertEqual([(f, t) for f, t, _, _ in mutants_on(src, 2, "ROR")],
+                         [("==", "FALSE")])
+        self.assertEqual([(f, t) for f, t, _, _ in mutants_on(src, 3, "ROR")],
+                         [("!=", "TRUE")])
+        self.assertEqual([(f, t) for f, t, _, _ in mutants_on(src, 4, "ROR")],
+                         [("==", "FALSE")])
+
+    def test_other_comparisons_keep_all_variants(self):
+        src = "int g(int *p, int n) {\n    return f(NULL) == n;\n}\n"
+        self.assertEqual(sorted(t for _, t, _, _ in mutants_on(src, 2, "ROR")),
+                         ["<=", ">=", "FALSE"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -88,7 +88,8 @@ todas las columnas derivables coinciden al 100 %. Diferencias documentadas:
 - `source_extract.py` — extraccion de metodos/funciones + tokenizador PMT
 - `dataset.py` / `build_dataset.py` — dataset final (19 columnas + test_map)
 - `cpp_mutator.py` — operadores ROR/AOR/COR/LVR/STD sobre C++ textual,
-  con las variantes de Major: ROR (3 por operador), AOR, COR (`&&`/`||` →
+  con las variantes de Major: ROR (3 por operador; contra `NULL`/`nullptr`
+  solo `== → FALSE` y `!= → TRUE`, como Major con referencias), AOR, COR (`&&`/`||` →
   `==`/`!=`, LHS, RHS, TRUE/FALSE, y condicion simple de `if`/`while` →
   TRUE/FALSE), LVR (`true`↔`false`, `0`→POS/NEG, POS→`0`/NEG, NEG→`0`/POS)
   y STD (`<CALL>`, `<ASSIGN>`, `<INC>`, `<DEC>` → `<NO-OP>`). `Method` es

@@ -215,6 +215,13 @@ def generate_file_mutants(text: str, class_name: str) -> List[CppMutant]:
     return mutants
 
 
+_NULL_LITERAL_RE = re.compile(r"^\(*\s*(?:NULL|nullptr|\(\s*void\s*\*\s*\)\s*0)\s*\)*$")
+
+
+def _is_null_literal(operand: str) -> bool:
+    return bool(_NULL_LITERAL_RE.match(operand.strip()))
+
+
 def _gen_binary_ops(text, op_mask, tokens, func, class_name, line_no, add):
     for idx, tok in enumerate(tokens):
         op = tok.text
@@ -244,6 +251,12 @@ def _gen_binary_ops(text, op_mask, tokens, func, class_name, line_no, add):
         expr_start, expr_end = tokens[left].start, tokens[right].end
         lhs = _span_text(text, tokens, left, idx - 1)
         rhs = _span_text(text, tokens, idx + 1, right)
+        if kind == "ROR" and op in ("==", "!=") and (
+                _is_null_literal(lhs) or _is_null_literal(rhs)):
+            # comparacion de punteros con NULL: como Major con referencias
+            # (x == null), solo la variante TRUE/FALSE; <, <=, >, >= no
+            # tienen sentido para un puntero nulo
+            table = [r for r in table if r in ("TRUE", "FALSE")]
 
         for repl in table:
             if repl == "TRUE":
