@@ -2,11 +2,13 @@
 
 Este repositorio contiene:
 
-- **`dataset/`** (generado localmente, excluido de git) — el dataset final de
-  mutantes de proyectos C++ reales, con
+- **`dataset_versions/`** (generado, excluido de git) — el dataset de
+  mutantes de 14 versiones de tres proyectos C/C++ reales (escenarios
+  cross-project y cross-version), documentado en [`DATASET.md`](DATASET.md),
+  con
   exactamente el mismo esquema (19 columnas) que los datasets PMT generados en
   Java con la herramienta [Major](https://mutation-testing.org/), más su
-  `test_map` y un reporte por proyecto. Ver [`dataset/README.md`](dataset/README.md).
+  `test_map` y un reporte por versión.
 - **`builder4c/pmt/`** — el pipeline que lo genera (Python 3, solo librería
   estándar): un "Major para C++" que genera mutantes (ROR, AOR, COR, LVR, STD),
   los compila, mide cobertura real por test con gcov, ejecuta solo los tests
@@ -24,42 +26,64 @@ Este repositorio contiene:
 
 ## Reproducir el dataset
 
-Requisitos: Docker (o un Linux con `build-essential cmake ninja-build git
-python3` y las librerías de la guía). Sin dependencias Python.
+El dataset de versiones (`dataset_versions/`, 14 versiones de aws-c-common,
+libyang y Catch2) se genera en un Linux sin Docker ni permisos de
+administrador con los scripts de `builder4c/native/`, y se documenta en
+[`DATASET.md`](DATASET.md). Requisitos: Ubuntu 24.04 con `build-essential
+cmake ninja-build git python3 pkg-config libssl-dev zlib1g-dev`; las
+dependencias que faltan (cmocka, pcre2 y los shims) las compila
+`build_deps.sh` en `~/pmt/deps`. Sin dependencias Python.
 
 ```bash
 cd builder4c
+python3 -m unittest discover -s tests_pmt          # tests del pipeline
+./native/build_deps.sh                              # una vez por maquina
 
-# 1) humo: demo end-to-end (~2 min) -> demo/out/Demo_1/Demo_1_results.csv
+# 1) humo: el pipeline completo con 5 mutantes en una version de cada proyecto
+EXTRA="--smoke" REPLAY=2 ./native/run_versions.sh CESNET___libyang out_smoke 8
+
+# 2) las 14 versiones de projects_v1/<p>/versions.json, en 8 tandas en
+#    paralelo (cada tanda procesa sus versiones una detras de otra:
+#    batch -> verify_dataset --replay 20 -> source_snapshot/ -> borra el
+#    checkout y los builds). Espera a que la maquina este poco cargada.
+STREAMS="ly_a CESNET___libyang 8 10
+ly_b CESNET___libyang 13 15
+aws_a awslabs___aws-c-common 1 2
+aws_b awslabs___aws-c-common 3 4
+aws_c awslabs___aws-c-common 5
+catch_a catchorg___Catch2 1 2
+catch_b catchorg___Catch2 3 4
+catch_c catchorg___Catch2 5" MAX_LOAD=25 PMT_BUILD_JOBS=8 ./native/launch_when_idle.sh
+
+# 3) publicar: CSV concatenados, reporte y una carpeta por version
+python3 -m pmt.publish_dataset --dest ../dataset_versions \
+    --run out_ver_ly_a --run out_ver_ly_b --run out_ver_aws_a --run out_ver_aws_b \
+    --run out_ver_aws_c --run out_ver_catch_a --run out_ver_catch_b --run out_ver_catch_c
+```
+
+Límites efectivos (`projects_v1/<p>/pmt_overrides.json`): todos los
+mutantes candidatos en líneas cubiertas, sin muestreo (`max_mutants: 0`);
+600 s por mutante para ejecutar todos sus tests (`mutant_budget_s`); 12 h
+como tope de la fase de mutación de cada versión (`mutation_deadline_s`; si
+se alcanza, la versión queda marcada como parcial y la verificación falla);
+timeout por test `max(3 s, 10 × t + 2 s)` con `t` lo que tarda sin mutar
+(máximo 60 s); 4 tests en paralelo por mutante. Con las 8 tandas en un
+servidor de 64 hilos, las 14 versiones tardaron unas 10 h de reloj (entre
+3,5 y 5,2 h cada versión; detalle en `dataset_versions/report.md` y en
+`DATASET.md`).
+
+También se puede usar Docker (`builder4c/docker/run_batch.sh --only <p>
+--all-versions`, ver [`builder4c/GUIA_UBUNTU.md`](builder4c/GUIA_UBUNTU.md)
+§9–§11) y procesar otros proyectos de `projects_v1/` con
+`--project-budget`/`--max-mutants`.
+
+Demo end-to-end en un par de minutos (cualquier Linux con g++ y gcov):
+
+```bash
 python3 -m pmt.mutation_runner --config demo/demo___mathlib/mutation.json --out demo/out/Demo_1/raw
 python3 -m pmt.build_dataset --input demo/out/Demo_1/raw --project Demo --version 1 \
     --language cpp --src-root demo/demo___mathlib --out demo/out/Demo_1
-
-# 2) tanda 3 (dataset actual): 3 proyectos en paralelo con los limites de
-#    sus pmt_overrides.json (~1,5-3 h por proyecto)
-NAME=pmt-aws   OUT=out_run3_aws   ./docker/run_batch.sh --only awslabs___aws-c-common
-NAME=pmt-ly    OUT=out_run3_ly    ./docker/run_batch.sh --only CESNET___libyang
-NAME=pmt-catch OUT=out_run3_catch ./docker/run_batch.sh --only catchorg___Catch2
-
-# 3) verificar (estatica + reejecucion de mutantes) y publicar en ../dataset,
-#    dentro del contenedor (necesita el volumen pmt_work con repos y builds)
-python3 -m pmt.verify_dataset --projects projects_v1 --replay 20     --project-dir out_run3_aws/aws-c-common_1 --repo /pmt_work/awslabs___aws-c-common/repo
-python3 -m pmt.publish_dataset --dest ../dataset --work /pmt_work     --run out_run3_aws --run out_run3_ly --run out_run3_catch
 ```
-
-Varias versiones por proyecto (escenario cross-version): cada proyecto con
-`projects_v1/<p>/versions.json` (hoy libyang, aws-c-common y Catch2) se
-procesa por versión con `--all-versions` o `--version ID`, y cada versión
-sale en `<OUT>/<P>_<id>/` (ver `builder4c/GUIA_UBUNTU.md` §11):
-
-```bash
-NAME=pmt-v-ly OUT=out_ver_ly ./docker/run_batch.sh --only CESNET___libyang --all-versions
-```
-
-Para otros proyectos: `--project-budget` limita los segundos totales por
-proyecto (clone + build + cobertura + mutación) y `--max-mutants` el número
-de mutantes; los `pmt_overrides.json` de cada proyecto tienen prioridad
-(ver `builder4c/GUIA_UBUNTU.md` §10).
 
 ## Validación del formato
 
@@ -72,14 +96,16 @@ están documentadas en [`CLAUDE.md`](CLAUDE.md) y en `builder4c/pmt/README.md`.
 ## Estructura
 
 ```
-dataset/                    dataset publicado (CSV) + reporte
+dataset_versions/           dataset publicado (CSV por versión + concatenados) + reporte
+DATASET.md                  cómo se generó el dataset y en qué difiere del de Java
 builder4c/pmt/              pipeline (mutación, cobertura, dataset, batch, validación)
 builder4c/projects_v1/      proyectos C++ objetivo (project.json, pmt_overrides.json)
+builder4c/native/           ejecucion en un Linux sin Docker ni sudo (build_deps, run_versions, launch_when_idle)
 builder4c/docker/           Dockerfile + run_batch.sh
 builder4c/demo/             proyecto de demostración
 builder4c/GUIA_UBUNTU.md    guía de ejecución (dependencias, presupuestos, limitaciones)
 ```
 
-El dataset generado (`dataset/`), las salidas de ejecución (`builder4c/out_*`,
+El dataset generado (`dataset_versions/`), las salidas de ejecución (`builder4c/out_*`,
 `builder4c/demo/out/`) y los datos de referencia Java (`Csv_1_*`) están
 excluidos por `.gitignore`; el dataset se reproduce con los pasos anteriores.
