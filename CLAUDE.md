@@ -234,10 +234,12 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       `tool_commit`; `verify_dataset` comprueba `main()`, ventanas de método,
       `Method` vs `mutants.log` y ejecuciones parciales. 67 tests en
       `tests_pmt/`. Relanzadas las 14 versiones sin `max_mutants` (8 tandas,
-      ~10 h de reloj, código en 5c39d1c): **51.704 mutantes** (30.356 KILLED /
-      21.348 SURVIVED) de 73.901 candidatos (22.174 no compilan, 23 fuera de
-      presupuesto), 6.461 tests con código; las 14 `verify_dataset --replay
-      20` OK. `dataset_versions/` (~1,4 GB) sustituido; el anterior queda en
+      ~10 h de reloj, código en 5c39d1c): **51.246 mutantes** (30.227 KILLED /
+      21.019 SURVIVED) de 73.901 candidatos (22.174 no compilan, 23 fuera de
+      presupuesto, 458 ROR relacionales sobre `NULL` quitados después: Major
+      con referencias solo genera `== → FALSE`/`!= → TRUE`, regla ya aplicada
+      en `cpp_mutator`), 6.461 tests con código; las 14 `verify_dataset
+      --replay 20` OK (estática repetida en local tras el filtrado). `dataset_versions/` (~1,3 GB) sustituido; el anterior queda en
       `dataset_versions.zip`. Documentación en `DATASET.md` (raíz, copiado
       también dentro del dataset).
 

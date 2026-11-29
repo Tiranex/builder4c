@@ -8,13 +8,13 @@ columnas, y `_test_map.csv`). Recoge las decisiones tomadas para generarlo y
 todas las diferencias con el dataset Java, para poder interpretar resultados
 obtenidos con él.
 
-**Total: 14 versiones, 51.704 mutantes (30.356 KILLED / 21.348 SURVIVED) y
+**Total: 14 versiones, 51.246 mutantes (30.227 KILLED / 21.019 SURVIVED) y
 6.461 tests, todos con su código enlazado.** Las 14 versiones pasan la
 verificación estática y la reejecución (`dataset_versions/verification.md`).
 
-Operadores: ROR 12.001, STD 11.827, LVR 10.794, COR 9.689 (4.643 de ellos
-sobre condiciones simples), AOR 7.393. Tipos de muerte: FAIL 26.680, EXC
-2.625, TIME 1.051.
+Operadores: ROR 11.543, STD 11.827, LVR 10.794, COR 9.689 (4.643 de ellos
+sobre condiciones simples), AOR 7.393. Tipos de muerte: FAIL 26.581, EXC
+2.605, TIME 1.041.
 
 ## 1. Versiones y commits
 
@@ -25,26 +25,27 @@ para el escenario *cross-version* (entrenar con versiones anteriores y probar
 en una posterior); los tres proyectos permiten además el escenario
 *cross-project*.
 
-| Proyecto | Versión | Qué es | Fecha | Commit | Ficheros mutados | Candidatos | No compilan | Fuera de presupuesto | Mutantes | KILLED | SURVIVED | Tests |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CESNET/libyang (C) | `libyang_8` | Defects4C bug 8 (commit_after) | 2021-05-25 | `350a6bf69e03` | 17 | 5.985 | 1.623 | 5 | 4.357 | 2.613 | 1.744 | 363 |
-| CESNET/libyang (C) | `libyang_10` | Defects4C bug 10 (commit_after) | 2022-01-24 | `f128972045a5` | 17 | 7.008 | 1.893 | 5 | 5.110 | 3.011 | 2.099 | 403 |
-| CESNET/libyang (C) | `libyang_13` | Defects4C bug 13 (commit_after) | 2022-05-10 | `140ede9c075c` | 17 | 7.138 | 1.939 | 5 | 5.194 | 3.088 | 2.106 | 412 |
-| CESNET/libyang (C) | `libyang_15` | Defects4C bug 15 (commit_after) | 2022-12-20 | `ea0f96cf45de` | 17 | 7.225 | 1.956 | 5 | 5.264 | 3.147 | 2.117 | 412 |
-| awslabs/aws-c-common (C) | `aws-c-common_1` | v0.9.0 | 2023-07-18 | `5c736d5c39a7` | 14 | 6.290 | 1.979 | 0 | 4.311 | 2.517 | 1.794 | 428 |
-| awslabs/aws-c-common (C) | `aws-c-common_2` | v0.10.0 | 2024-10-23 | `f41b772f0de9` | 15 | 6.477 | 2.318 | 1 | 4.158 | 2.426 | 1.732 | 448 |
-| awslabs/aws-c-common (C) | `aws-c-common_3` | v0.12.0 | 2025-03-13 | `7fb0071ab881` | 15 | 6.493 | 2.318 | 0 | 4.175 | 2.421 | 1.754 | 451 |
-| awslabs/aws-c-common (C) | `aws-c-common_4` | `main` del 2025-10-28 | 2025-10-28 | `192ab0d6ce3b` | 15 | 6.523 | 2.330 | 0 | 4.193 | 2.430 | 1.763 | 463 |
-| awslabs/aws-c-common (C) | `aws-c-common_5` | v1.0.0 | 2026-08-25 | `3d274e1af954` | 15 | 7.120 | 2.395 | 0 | 4.725 | 2.755 | 1.970 | 498 |
-| catchorg/Catch2 (C++) | `Catch2_1` | v3.1.0 | 2022-07-17 | `97c48e0c343d` | 17 | 2.482 | 616 | 0 | 1.866 | 1.098 | 768 | 432 |
-| catchorg/Catch2 (C++) | `Catch2_2` | v3.4.0 | 2023-07-13 | `6e79e682b726` | 17 | 2.470 | 622 | 0 | 1.848 | 1.102 | 746 | 467 |
-| catchorg/Catch2 (C++) | `Catch2_3` | v3.7.0 | 2024-08-14 | `31588bb4f56b` | 18 | 2.788 | 712 | 0 | 2.076 | 1.190 | 886 | 537 |
-| catchorg/Catch2 (C++) | `Catch2_4` | v3.10.0 | 2025-08-25 | `25319fd3047c` | 18 | 2.816 | 712 | 1 | 2.103 | 1.208 | 895 | 550 |
-| catchorg/Catch2 (C++) | `Catch2_5` | `devel` del 2026-09-14 | 2026-09-14 | `02f8b5593a15` | 18 | 3.086 | 761 | 1 | 2.324 | 1.350 | 974 | 597 |
-| **Total** | | | | | | **73.901** | **22.174** | **23** | **51.704** | **30.356** | **21.348** | **6.461** |
+| Proyecto | Versión | Qué es | Fecha | Commit | Ficheros mutados | Candidatos | No compilan | Fuera de presupuesto | Relacionales sobre `NULL` | Mutantes | KILLED | SURVIVED | Tests |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CESNET/libyang (C) | `libyang_8` | Defects4C bug 8 (commit_after) | 2021-05-25 | `350a6bf69e03` | 17 | 5.985 | 1.623 | 5 | 0 | 4.357 | 2.613 | 1.744 | 363 |
+| CESNET/libyang (C) | `libyang_10` | Defects4C bug 10 (commit_after) | 2022-01-24 | `f128972045a5` | 17 | 7.008 | 1.893 | 5 | 0 | 5.110 | 3.011 | 2.099 | 403 |
+| CESNET/libyang (C) | `libyang_13` | Defects4C bug 13 (commit_after) | 2022-05-10 | `140ede9c075c` | 17 | 7.138 | 1.939 | 5 | 0 | 5.194 | 3.088 | 2.106 | 412 |
+| CESNET/libyang (C) | `libyang_15` | Defects4C bug 15 (commit_after) | 2022-12-20 | `ea0f96cf45de` | 17 | 7.225 | 1.956 | 5 | 0 | 5.264 | 3.147 | 2.117 | 412 |
+| awslabs/aws-c-common (C) | `aws-c-common_1` | v0.9.0 | 2023-07-18 | `5c736d5c39a7` | 14 | 6.290 | 1.979 | 0 | 88 | 4.223 | 2.492 | 1.731 | 428 |
+| awslabs/aws-c-common (C) | `aws-c-common_2` | v0.10.0 | 2024-10-23 | `f41b772f0de9` | 15 | 6.477 | 2.318 | 1 | 90 | 4.068 | 2.400 | 1.668 | 448 |
+| awslabs/aws-c-common (C) | `aws-c-common_3` | v0.12.0 | 2025-03-13 | `7fb0071ab881` | 15 | 6.493 | 2.318 | 0 | 94 | 4.081 | 2.395 | 1.686 | 451 |
+| awslabs/aws-c-common (C) | `aws-c-common_4` | `main` del 2025-10-28 | 2025-10-28 | `192ab0d6ce3b` | 15 | 6.523 | 2.330 | 0 | 94 | 4.099 | 2.404 | 1.695 | 463 |
+| awslabs/aws-c-common (C) | `aws-c-common_5` | v1.0.0 | 2026-08-25 | `3d274e1af954` | 15 | 7.120 | 2.395 | 0 | 92 | 4.633 | 2.729 | 1.904 | 498 |
+| catchorg/Catch2 (C++) | `Catch2_1` | v3.1.0 | 2022-07-17 | `97c48e0c343d` | 17 | 2.482 | 616 | 0 | 0 | 1.866 | 1.098 | 768 | 432 |
+| catchorg/Catch2 (C++) | `Catch2_2` | v3.4.0 | 2023-07-13 | `6e79e682b726` | 17 | 2.470 | 622 | 0 | 0 | 1.848 | 1.102 | 746 | 467 |
+| catchorg/Catch2 (C++) | `Catch2_3` | v3.7.0 | 2024-08-14 | `31588bb4f56b` | 18 | 2.788 | 712 | 0 | 0 | 2.076 | 1.190 | 886 | 537 |
+| catchorg/Catch2 (C++) | `Catch2_4` | v3.10.0 | 2025-08-25 | `25319fd3047c` | 18 | 2.816 | 712 | 1 | 0 | 2.103 | 1.208 | 895 | 550 |
+| catchorg/Catch2 (C++) | `Catch2_5` | `devel` del 2026-09-14 | 2026-09-14 | `02f8b5593a15` | 18 | 3.086 | 761 | 1 | 0 | 2.324 | 1.350 | 974 | 597 |
+| **Total** | | | | | | **73.901** | **22.174** | **23** | **458** | **51.246** | **30.227** | **21.019** | **6.461** |
 
 `Candidatos` son los mutantes generados en líneas cubiertas;
-`Mutantes = Candidatos − No compilan − Fuera de presupuesto`.
+`Mutantes = Candidatos − No compilan − Fuera de presupuesto − Relacionales
+sobre NULL` (ver la sección 2).
 
 - **libyang** (C): el id es el número de bug de Defects4C (lista ordenada por
   fecha) y el commit es su `commit_after`, el que arregla el bug. Se usan los
@@ -78,13 +79,22 @@ en una posterior); los tres proyectos permiten además el escenario
    matriz de tests incompleta. Si una versión agotara su tope de 12 h quedaría
    marcada como parcial (`partial` en `meta.json`) y su verificación fallaría;
    en este dataset no ocurre en ninguna versión.
+5. **Comparaciones con `NULL`**: Major muta `x == null` solo a `false` (y
+   `x != null` a `true`), porque `<`, `<=`, `>`, `>=` no tipan con
+   referencias. Al no resolver tipos, el generador producía también
+   `p <= NULL`, que en C compila; ahora aplica la misma regla que Major
+   cuando un operando es `NULL`, `nullptr` o `(void *)0`. Este dataset se
+   generó antes del cambio y esos 458 mutantes (todos de aws-c-common) se
+   quitaron de las salidas, con todas sus filas en el raw
+   (`discarded_null_relational` en `meta.json`); cada mutante es
+   independiente, así que el resto no cambia.
 
 Operadores y variantes, con los mismos nombres y etiquetas que el
 `mutants.log` de Major:
 
 | Operador | Qué muta | Variantes (`from → to`) |
 |---|---|---|
-| ROR | `== != < <= > >=` | las tres de Major por operador, p. ej. `== → <=, >=, FALSE` |
+| ROR | `== != < <= > >=` | las tres de Major por operador, p. ej. `== → <=, >=, FALSE`; en una comparación con `NULL`/`nullptr` solo `== → FALSE` y `!= → TRUE` |
 | AOR | `+ - * / %` binarios | cada uno por los otros cuatro |
 | COR | `&&`, `\|\|` | `&& → ==, LHS, RHS, FALSE`; `\|\| → !=, LHS, RHS, TRUE` (`a \|\| b → a != (b)`) |
 | COR | condición simple de un `if`/`while` (`x`, `f(c)`, `p->ok`, también tras `!`) | `→ TRUE, FALSE` |
