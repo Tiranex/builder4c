@@ -214,5 +214,46 @@ class FunctionDetection(unittest.TestCase):
         self.assertEqual(find_functions(MEMBERS_CPP)[0].signature, "isComplete()")
 
 
+CTOR_INIT_CPP = '''\
+namespace Catch {
+    Columns::iterator::iterator( Columns const& columns, EndTag )
+    :   m_columns( columns.m_columns ),
+        m_activeIterators( m_columns.size() ) {
+        int x = 1;
+    }
+    JsonReporter::JsonReporter( ReporterConfig&& config ):
+        StreamingReporterBase{ CATCH_MOVE( config ) } {
+        m_flag = true;
+    }
+    struct S : Base {
+    public:
+        S(int a) noexcept : Base(a), m_v{ { 1, 2 } }, m_w{} {
+            go(a);
+        }
+        int f(int b) const { return b ? 1 : 2; }
+    };
+}
+'''
+
+
+class ConstructorInitializerList(unittest.TestCase):
+    """La ventana de un constructor empieza en su firma, no en el ultimo
+    inicializador; los miembros con llaves no abren un bloque."""
+
+    def test_signature_and_window(self):
+        from pmt.source_extract import find_functions
+        funcs = find_functions(CTOR_INIT_CPP)
+        self.assertEqual(
+            [(f.qualified_signature, f.header_line, f.close_brace_line) for f in funcs],
+            [("Columns::iterator::iterator(Columns const&,EndTag)", 2, 6),
+             ("JsonReporter::JsonReporter(ReporterConfig&&)", 7, 10),
+             ("S::S(int)", 13, 15),
+             ("S::f(int)", 16, 16)])
+        e = extract_enclosing_method(CTOR_INIT_CPP, 5)
+        self.assertEqual(e.lines[0], "Columns::iterator::iterator( Columns const& columns, EndTag )")
+        self.assertEqual(5 - e.start_line, 3)
+        self.assertEqual(extract_enclosing_method(CTOR_INIT_CPP, 9).start_line, 7)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -244,6 +244,7 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
     seen_mutants = set()
     # una funcion -> una sola ventana (SrcMethodKey) por fichero
     windows: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
+    init_checked: Set[str] = set()
     for r in rows:
         mid = f"{r['Class']}#{r['Count']}"
         try:
@@ -336,6 +337,15 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
                 if " ".join(r["Before"].split()) not in " ".join(src.split()) and \
                         r["Operator"] != "STD":
                     rep.warn("Before_no_literal_en_linea", mid)
+                # la ventana empieza en la firma, no dentro de la lista de
+                # inicializacion de un constructor (linea previa `: a(x),`)
+                if km and r["SrcMethodKey"] not in init_checked:
+                    init_checked.add(r["SrcMethodKey"])
+                    start = int(km.group(1))
+                    prev = lines[start - 2].strip() if start >= 2 else ""
+                    if prev.endswith(",") or re.match(r":(?!:)", prev):
+                        rep.error("ventana_en_lista_de_inicializacion",
+                                  f"{r['SrcMethodKey']} ({r['Method']})")
 
     for (cls, meth), keys in sorted(windows.items()):
         if len(keys) > 1:
@@ -554,7 +564,9 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
             continue
         path = repo / src
         original = path.read_text(encoding="utf-8")
-        cands = [c for c in generate_file_mutants(original, r["Class"])
+        cands = [c for c in generate_file_mutants(
+                     original, r["Class"],
+                     tuple(cfg.get("bool_literals") or ("true", "false")))
                  if c.line == m["line"] and c.operator == m["op"]
                  and c.before == m["before"] and c.after == m["after"]]
         loc = locations.get(no)

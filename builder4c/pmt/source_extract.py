@@ -191,6 +191,36 @@ _CLASS_HEADER_RE = re.compile(
 _ANON_CLASS_RE = re.compile(r"\bnew\s+[\w.$<>?,\s\[\]]+\([^;{}]*\)\s*$")
 
 
+def _ctor_init_colon(header_masked: str) -> Optional[int]:
+    """Posicion del ':' que abre la lista de inicializacion de un
+    constructor (`X::X(int a) : m_a(a), m_b{} {`), o None. Es el primer ':'
+    suelto (no '::') fuera de parentesis que sigue al ')' de los parametros
+    (con un `noexcept` opcional de por medio)."""
+    depth = 0
+    n = len(header_masked)
+    for i, c in enumerate(header_masked):
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            depth = max(0, depth - 1)
+        elif c == ":" and depth == 0:
+            if (i + 1 < n and header_masked[i + 1] == ":") or \
+                    (i > 0 and header_masked[i - 1] == ":"):
+                continue
+            if re.search(r"\)\s*(?:noexcept\s*)?$", header_masked[:i]):
+                return i
+    return None
+
+
+def _is_member_brace_init(header_masked: str) -> bool:
+    """`{` de un miembro inicializado con llaves dentro de la lista de
+    inicializacion (`: m_a{1}, m_b{ x } {`): lo que hay tras el ':' termina
+    en el nombre del miembro (o en su `<...>`), no en un ')' o '}'."""
+    cut = _ctor_init_colon(header_masked)
+    return cut is not None and bool(
+        re.search(r"[\w>]\s*$", header_masked[cut + 1:]))
+
+
 def find_functions(text: str) -> List[FunctionBlock]:
     """Localiza bloques de funcion/metodo mediante emparejado de llaves sobre
     el texto enmascarado. Heuristica valida para Java y C++ convencional.
@@ -226,6 +256,12 @@ def find_functions(text: str) -> List[FunctionBlock]:
         elif ch == "{" and depth_paren == 0:
             header = text[last_boundary:i]
             header_masked = masked[last_boundary:i]
+            # llaves de un miembro en la lista de inicializacion de un
+            # constructor: forman parte de la cabecera, no son un bloque
+            if (stack and stack[-1][1] == "init") or (
+                    not inside_function() and _is_member_brace_init(header_masked)):
+                stack.append((i, "init", None, None))
+                continue
             kind, cls_name, block = "block", None, None
             if _ANON_CLASS_RE.search(header_masked):
                 kind = "class"
@@ -258,6 +294,8 @@ def find_functions(text: str) -> List[FunctionBlock]:
         elif ch == "}" and depth_paren == 0:
             if stack:
                 _off, _kind, _cls, block = stack.pop()
+                if _kind == "init":
+                    continue
                 if block is not None:
                     block.close_brace_line = line_of[i]
                     block.body_end_off = i
@@ -279,6 +317,10 @@ def _parse_function_header(header: str, header_masked: str
     `while (0)` de un do-while, etc.) sin invalidar la deteccion."""
     if "(" not in header_masked:
         return None
+    # constructor con lista de inicializacion: la firma acaba antes del ':'
+    cut = _ctor_init_colon(header_masked)
+    if cut is not None:
+        header, header_masked = header[:cut], header_masked[:cut]
     close_idx = header_masked.rfind(")")
     if close_idx == -1:
         return None
