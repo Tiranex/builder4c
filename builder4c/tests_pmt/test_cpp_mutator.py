@@ -161,5 +161,26 @@ class NullComparison(unittest.TestCase):
                          ["<=", ">=", "FALSE"])
 
 
+class BoolLiterals(unittest.TestCase):
+    """C sin <stdbool.h>: TRUE/FALSE se escriben 1/0 (bool_literals)."""
+    SRC = "int f(int a, int b) {\n    if (ok(a)) return 1;\n    return a == b && b;\n}\n"
+
+    def test_default_true_false(self):
+        afters = {m.after for m in generate_file_mutants(self.SRC, "src.x")
+                  if m.to_desc in ("TRUE", "FALSE")}
+        self.assertEqual(afters, {"true", "false"})
+
+    def test_c_int_literals(self):
+        muts = [m for m in generate_file_mutants(self.SRC, "src.x", ("1", "0"))
+                if m.to_desc in ("TRUE", "FALSE")]
+        self.assertTrue(muts)
+        self.assertTrue(all(m.after == m.replacement and m.after in ("1", "0") for m in muts))
+        # COR de condicion simple: TRUE <-> After=0, como Major
+        self.assertIn(("ok(a)", "TRUE", "0"),
+                      [(m.from_desc, m.to_desc, m.after) for m in muts])
+        self.assertIn("    if (0) return 1;", apply_mutant(self.SRC, next(
+            m for m in muts if m.from_desc == "ok(a)" and m.to_desc == "TRUE")))
+
+
 if __name__ == "__main__":
     unittest.main()

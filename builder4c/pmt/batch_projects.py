@@ -459,8 +459,12 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     if left() < 30:
         result.detail = "presupuesto de proyecto agotado tras el clone"
         return result
+    # mismo tipo de build que el de cobertura (Debug): con Release (NDEBUG)
+    # los assert()/AWS_PRECONDITION() desaparecen del binario, pero gcov los
+    # da por cubiertos y sus mutantes quedarian vivos sin ejecutarse
+    build_type = str(overrides.get("mutation_build_type") or "Debug")
     cmd = (["cmake", "-S", str(cmake_src), "-B", str(build_dir), "-G", "Ninja",
-            "-DCMAKE_BUILD_TYPE=Release",
+            f"-DCMAKE_BUILD_TYPE={build_type}",
             "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
             "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"]
            + flag_args()
@@ -582,6 +586,8 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
         "expand_tests": str(overrides.get("expand_tests", "") or ""),
         "test_workers": int(overrides.get("test_workers", 1)),
         "exclude_tests": exclude_tests,
+        # texto de TRUE/FALSE en los mutantes (C sin <stdbool.h>: ["1", "0"])
+        "bool_literals": overrides.get("bool_literals") or ["true", "false"],
         "meta": {
             "project": short,
             "project_dir": name,
@@ -592,6 +598,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
             "version_label": (version or {}).get("label", ""),
             "version_date": (version or {}).get("date", ""),
             "version_source": (version or {}).get("source", "project.json"),
+            "build_type": build_type,
             "work_dir": work.name,
         },
     }

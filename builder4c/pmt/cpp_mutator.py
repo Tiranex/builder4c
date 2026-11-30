@@ -23,6 +23,7 @@ compilan se descartan, aproximando el que Major solo produzca mutantes
 tipados validos).
 """
 
+import dataclasses
 import re
 from dataclasses import dataclass
 from typing import List, Optional, Set, Tuple
@@ -174,8 +175,14 @@ def _is_unary_context(tokens: List[_Tok], idx: int) -> bool:
             or prev in AOR_OPS or prev in ("&&", "||", "<<", ">>"))
 
 
-def generate_file_mutants(text: str, class_name: str) -> List[CppMutant]:
-    """Genera todos los mutantes candidatos de un fichero fuente C++."""
+def generate_file_mutants(text: str, class_name: str,
+                          bool_literals: Tuple[str, str] = ("true", "false")
+                          ) -> List[CppMutant]:
+    """Genera todos los mutantes candidatos de un fichero fuente C++.
+
+    `bool_literals` es el texto que se escribe para TRUE/FALSE. En C sin
+    <stdbool.h> (libyang) `true`/`false` no existen y el mutante no
+    compilaria: ahi se usa ("1", "0"), el equivalente en C."""
     op_mask = mask_comments_and_strings(text)                 # sin literales
     code_mask = mask_comments_and_strings(text, keep_strings=True)
     lines = text.splitlines(keepends=True)
@@ -212,6 +219,13 @@ def generate_file_mutants(text: str, class_name: str) -> List[CppMutant]:
             _gen_lvr(text, op_mask, code_tokens, func, class_name, line_no, add)
             _gen_std(text, op_mask, code_tokens, func, class_name, line_no,
                      l_start, l_end, add)
+    if tuple(bool_literals) != ("true", "false"):
+        lit = {"true": bool_literals[0], "false": bool_literals[1]}
+        mutants = [dataclasses.replace(m, after=lit[m.replacement],
+                                       replacement=lit[m.replacement])
+                   if m.to_desc in ("TRUE", "FALSE") and m.replacement in lit
+                   and m.after == m.replacement else m
+                   for m in mutants]
     return mutants
 
 

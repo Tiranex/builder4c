@@ -385,7 +385,8 @@ def main(argv=None) -> int:
     for src in config["sources"]:
         text = (root / src).read_text(encoding="utf-8")
         original[src] = text
-        for mut in generate_file_mutants(text, class_name_for(src)):
+        for mut in generate_file_mutants(text, class_name_for(src),
+                                         tuple(config.get("bool_literals") or ("true", "false"))):
             candidates.append((src, mut))
     candidates.sort(key=lambda sm: (sm[0], sm[1].line, sm[1].start_off))
     logger.info("generados %d mutantes candidatos", len(candidates))

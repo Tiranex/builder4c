@@ -23,6 +23,7 @@
     "src/plugins_exts/nacm.c",
     "src/plugins_exts/yangdata.c"
   ],
+  "bool_literals": ["1", "0"],
   "test_expansion": "cmocka",
   "exclude_tests": "_valgrind$",
   "max_tests": 0,
