@@ -1,12 +1,15 @@
 {
-  "_comment": "Versiones para el escenario cross-version. El id es el numero del bug en el bugs_list_new.json de Defects4C (ordenado por fecha) y el commit es su commit_after. Se usan los bugs 16, 20, 24, 28 y 31 (2019-12 a 2022-11): desde el 16 el testrunner registra cada fixture en CTest y admite ejecutar un caso suelto (testrunner TestX::caso); los anteriores solo tienen un test ctest con toda la suite.",
+  "_comment": "Versiones para el escenario cross-version. El id es el numero del bug en el bugs_list_new.json de Defects4C (ordenado por fecha) y el commit es su commit_after. Se usan los bugs 16, 20, 24, 28 y 31 (2019-12 a 2022-11): desde el 16 el testrunner registra cada fixture en CTest y admite ejecutar un caso suelto (testrunner TestX::caso); los anteriores solo tienen un test ctest con toda la suite. El bug 16 no compila tal cual con GCC 13/glibc >= 2.34: usa std::numeric_limits sin incluir <limits> (se fuerza con -include limits) y dimensiona un array con SIGSTKSZ, que ya no es constante (se compila sin el manejador de senales de la CLI, -DNO_UNIX_SIGNAL_HANDLING; no afecta a lib/ ni al testrunner).",
   "versions": [
     {
       "id": "16",
       "commit": "6f2879a59b2c71b1fdb472471412c4b73184fea0",
       "date": "2019-12-11",
       "label": "Defects4C bug 16 (commit_after)",
-      "source": "defects4c"
+      "source": "defects4c",
+      "overrides": {
+        "cxx_flags": "-include limits -DNO_UNIX_SIGNAL_HANDLING"
+      }
     },
     {
       "id": "20",
