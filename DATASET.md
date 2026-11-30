@@ -12,8 +12,9 @@ obtenidos con él.
 6.461 tests, todos con su código enlazado.** Las 14 versiones pasan la
 verificación estática y la reejecución (`dataset_versions/verification.md`).
 
-Operadores: ROR 11.543, STD 11.827, LVR 10.794, COR 9.689 (4.643 de ellos
-sobre condiciones simples), AOR 7.393. Tipos de muerte: FAIL 26.581, EXC
+Operadores: ROR 11.543, STD 11.827, LVR 10.794, COR 9.689 (3.610 sobre la
+condición simple de un `if`/`while` y 1.033 que sustituyen una condición
+compuesta entera, `&& → FALSE` y `|| → TRUE`), AOR 7.393. Tipos de muerte: FAIL 26.581, EXC
 2.605, TIME 1.041.
 
 ## 1. Versiones y commits
@@ -130,7 +131,7 @@ cómo se rellenan algunos campos en C/C++:
 | `Class` | clase (`org.apache.commons.csv.CSVFormat`) | ruta del fichero mutado sin extensión, con puntos (`source/hash_table.c` → `source.hash_table`) |
 | `Method` | `nombre(tipos)` (`withDelimiter(char)`) | igual, con los tipos normalizados (`aws_hash_table_eq(const struct aws_hash_table*,...)`, `hexEscapeChar(std::ostream&,unsigned char)`) y, en C++, la clase del método (`TrackerBase::isComplete()`, `TestSpec::Filter::matches(TestCaseInfo const&)`) |
 | Nombre de test (`TestMethod`, `Tests`...) | `paquete.ClaseTest.metodo` | `<fichero del test>.<caso>`: `tests.hash_table_test.test_hash_table_eq`, `tests.utests.schema.test_schema_stmts.test_identity`; la parte de caso no lleva puntos y el último `.` separa siempre clase y caso |
-| `SrcMethodKey`, `MutSrcLineNo`, `SrcLines` | método completo | función completa (desde la línea de su nombre, sin la llave final); un bloque abierto por una macro dentro de una función (`LY_ARRAY_FOR(...) {`) no se toma como función |
+| `SrcMethodKey`, `MutSrcLineNo`, `SrcLines` | método completo | función completa (desde la línea de su nombre, sin la llave final); un bloque abierto por una macro dentro de una función (`LY_ARRAY_FOR(...) {`) no se toma como función; en un constructor con lista de inicialización (`X::X(int a) : m_a(a), m_b{} {`) la función empieza en la firma del constructor |
 | `TestMethodCode` | el método de test | el código del caso con la granularidad más fina disponible (ver abajo) |
 | `MatchingIdx` | vacío | vacío |
 
@@ -158,6 +159,9 @@ Otros ficheros:
   `covMap.csv`, `killMap.csv`, `kill.csv`, `summary.csv`) más `test_sources.csv`,
   `ctest_tests.json`, `mutant_locations.csv`, `test_timeouts.csv`, `meta.json` y
   `mutation.log`. `mutants.log` conserva los `::` de C++ en la localización.
+  `from`/`to` no pueden contener `:`, que es el separador de campos: un `::`
+  en el texto de una condición COR se escribe `.` (`std.getline( f, line )`),
+  como un paquete Java; `Before` conserva el texto original.
 - `mutant_locations.csv` da la posición exacta de cada mutante; `StartOff` y
   `EndOff` son offsets de **caracteres** del fichero leído como UTF-8, no de
   bytes.
@@ -188,7 +192,9 @@ Otros ficheros:
      aceptan todos (bucle infinito sistemático).
 6. **Dataset y verificación**: `pmt.build_dataset` construye los CSV y
    `pmt.verify_dataset` los comprueba en cada versión (ver
-   `dataset_versions/verification.md`).
+   `dataset_versions/verification.md`). La reejecución reaplica 20 mutantes
+   KILLED y 20 SURVIVED por versión: 556 en total, porque en aws-c-common_2 a
+   _5 uno de los 40 era una comparación con `NULL` quitada después.
 
 Entorno: Ubuntu 24.04, GCC 13.3, CMake 3.28, ejecución nativa
 (`builder4c/native/`) en un servidor de 64 hilos. Cada versión registra en
@@ -200,6 +206,21 @@ y 5,2 h (57,5 h en total), sin contar los ~5 min de su verificación.
 
 ## 5. Limitaciones conocidas
 
+- **Aserciones** (se corregirá en la próxima generación): los mutantes se
+  compilaron en Release (`NDEBUG`) y la cobertura se midió en Debug. Las
+  líneas de `assert()`, `AWS_ASSERT`, `AWS_PRECONDITION` y `AWS_POSTCONDITION`
+  cuentan como cubiertas, pero en el binario mutado no existen: sus 3.834
+  mutantes (aws-c-common 2.003, libyang 1.498, Catch2 333) quedan siempre
+  SURVIVED. La herramienta ya compila los mutantes con el mismo tipo de build
+  que la cobertura (`mutation_build_type`, Debug por defecto).
+- **TRUE/FALSE en libyang** (se corregirá en la próxima generación): libyang
+  no incluye `<stdbool.h>`, así que las variantes que escriben `true`/`false`
+  (COR de condición simple, ROR `→ TRUE/FALSE`, `&& → FALSE`, `|| → TRUE`)
+  no compilaron; faltan unas 2.250 en las cuatro versiones. Ahora se escriben
+  `1`/`0` en ese proyecto (`bool_literals`).
+- En Catch2 v3.7.0 y posteriores, el cuerpo del constructor de
+  `JsonReporter` (lista de inicialización con llaves) no se reconoció como
+  función al generar los mutantes y no tiene mutantes.
 - **Sin tipos**: los operadores son textuales; un mutante que no compila se
   descarta, pero algunos mutantes válidos pueden ser equivalentes o
   semánticamente extraños (p. ej. `POS → NEG` sobre un `unsigned`).

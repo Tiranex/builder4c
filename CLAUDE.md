@@ -242,6 +242,22 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       --replay 20` OK (estática repetida en local tras el filtrado). `dataset_versions/` (~1,3 GB) sustituido; el anterior queda en
       `dataset_versions.zip`. Documentación en `DATASET.md` (raíz, copiado
       también dentro del dataset).
+- [x] **Segunda revisión (2026-11-30)**: N1 corregido (constructores con
+      lista de inicialización: la ventana empezaba en el último inicializador;
+      `_ctor_init_colon` en `source_extract`, miembros `m{}` no abren bloque);
+      Catch2 reconstruido desde el raw sin reejecutar (782 mutantes con
+      `Method`/ventana nuevos, `mutants.log` actualizado) y comprobación nueva
+      `ventana_en_lista_de_inicializacion` en `verify_dataset`. Hallados dos
+      problemas que exigen regenerar: (1) build de mutación en Release
+      (`NDEBUG`) y cobertura en Debug → 3.834 mutantes en líneas de
+      `assert`/`AWS_PRECONDITION`/`AWS_ASSERT` siempre SURVIVED (equivalentes);
+      ahora `mutation_build_type` (Debug por defecto); (2) libyang sin
+      `<stdbool.h>`: toda variante `true`/`false` no compilaba (~2.250
+      faltan; solo quedaban las de `assert`); ahora `bool_literals: ["1","0"]`
+      en su `pmt_overrides.json`. Pendiente: relanzar las 14 versiones y
+      añadir 3 proyectos más (objetivo ~6 proyectos, ~28 versiones, ~100K
+      mutantes, alguno grande; criterios: CTest, versiones separadas que
+      compilen con los mismos ficheros, idealmente en Defects4C).
 
 ## Resultados de la demo (Demo_1)
 

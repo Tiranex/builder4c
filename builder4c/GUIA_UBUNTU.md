@@ -4,6 +4,12 @@ Cómo ejecutar el batch de mutación (`pmt/batch_projects.py`) sobre los 17
 proyectos de `projects_v1` en Ubuntu (probado el pipeline en Debian 13 con
 g++ 14; cualquier Ubuntu 22.04/24.04 sirve).
 
+> **Secciones históricas.** §4–§8 describen el primer batch (un commit por
+> proyecto, con muestreo de `MAX_MUTANTS`); se conservan como referencia de
+> las constantes del batch. El dataset de versiones actual se genera sin
+> muestreo (`max_mutants: 0`) con `versions.json` y `native/` (§11–§11.1 y
+> la sección «Reproducir el dataset» del README).
+
 ## 1. Qué copiar a la máquina
 
 Clona el repositorio (o copia el directorio `builder4c/` completo). Lo
@@ -104,9 +110,9 @@ Dos opciones de línea de comandos acotan el batch sin tocar las constantes
 | `--project-budget S` | tope de `S` segundos por proyecto para clone + configure + build + cobertura + mutación. Clone/configure/build reciben `min(tope de fase, restante)`; el build de cobertura como mucho la mitad de lo restante y su medición un tercio; la mutación lo que quede (mínimo 120 s). Un proyecto que agota el presupuesto queda como `FALLO` o con dataset parcial, pero nunca bloquea el batch. |
 | `--max-mutants N` | mutantes analizados por proyecto (defecto `MAX_MUTANTS` = 100) |
 
-El dataset publicado en `dataset/` se generó con `--project-budget 1500
---max-mutants 60` para los proyectos añadidos en la segunda tanda (ver
-`dataset/README.md`).
+El primer dataset (`dataset/`, un commit por proyecto) se generó con
+`--project-budget 1500 --max-mutants 60`. El dataset de versiones no usa
+ninguna de las dos opciones: los límites salen de `pmt_overrides.json` (§10).
 
 ## 6. Qué esperar de cada proyecto
 
@@ -227,8 +233,14 @@ proyecto (tienen prioridad sobre `--max-mutants` y los valores por defecto):
   test ctest → codigo»); `expand_tests`: regex de los tests de ctest que se
   expanden (Catch2: `^RunTests$`). `exclude_tests`: regex de tests de ctest
   a descartar.
-- `test_workers`: tests de un mismo mutante en paralelo (4 en la tanda 3);
+- `test_workers`: tests de un mismo mutante en paralelo (4 en el dataset de versiones);
   todo test que falla en paralelo se reejecuta solo y ese es su veredicto.
+- `mutation_build_type` (`Debug` por defecto): tipo de build en el que se
+  compilan y ejecutan los mutantes; es el mismo que el de cobertura, para
+  que los `assert()` que gcov da por cubiertos existan en el binario.
+- `bool_literals` (`["true", "false"]` por defecto): texto de las variantes
+  TRUE/FALSE. En C sin `<stdbool.h>` (libyang) se usa `["1", "0"]`; si no,
+  esos mutantes no compilan.
 - `timeout_factor` / `timeout_floor_s` (10 / 3 por defecto): limite por test
   durante la mutacion = `min(ctest_timeout, max(floor, factor × t_base + 2))`,
   como en Major; evita que los mutantes con bucle infinito agoten el
@@ -238,7 +250,7 @@ Ejemplos completos en `projects_v1/{awslabs___aws-c-common,CESNET___libyang,
 catchorg___Catch2}/pmt_overrides.json`. `--smoke` recorre todo el pipeline con
 límites mínimos para probar la configuración antes de la tanda larga.
 Con varios contenedores en paralelo, usar `NAME=` y `OUT=` distintos:
-`NAME=pmt-aws OUT=out_run3_aws ./docker/run_batch.sh --only awslabs___aws-c-common`.
+`NAME=pmt-aws OUT=out_aws ./docker/run_batch.sh --only awslabs___aws-c-common`.
 
 ## 11. Varias versiones por proyecto (`versions.json`)
 
