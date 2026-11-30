@@ -468,6 +468,12 @@ def build_command(cfg: dict, ctest_tests: Dict[str, List[str]], ctest_wd: Dict[s
         limit = limit_s or max(1, int(cfg.get("timeout_s", 35)) - 2)
         return (f"cd {shlex.quote(wd)} && exec timeout -k 5 {limit} "
                 f"{shlex.quote(exe)} {shlex.quote(chr(34) + esc + chr(34))}")
+    if sub and mode == "cppcheck":
+        exe = ctest_tests[base][0]
+        wd = ctest_wd.get(base) or str(Path(exe).parent)
+        limit = limit_s or max(1, int(cfg.get("timeout_s", 35)) - 2)
+        return (f"cd {shlex.quote(wd)} && exec timeout -k 5 {limit} "
+                f"{shlex.quote(exe)} {shlex.quote(base + '::' + sub)}")
     target = shlex.quote(f"^{re.escape(base)}$")
     env = ""
     if sub and mode == "gtest":

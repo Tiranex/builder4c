@@ -527,3 +527,36 @@ class TestDefinedInOtherFile(unittest.TestCase):
                              (2, "manuallyRegisteredTestFunction", "registered_function"))
             code = test_code_from_source(repo, ts) or []
             self.assertEqual(code[0], "static void manuallyRegisteredTestFunction() {")
+
+
+class CppcheckFixtures(unittest.TestCase):
+    """cppcheck: un test ctest por fixture -> sus TEST_CASE(x), ejecutados
+    con `testrunner TestX::x` y enlazados a la funcion x del fichero."""
+
+    def test_cases_and_command(self):
+        from pmt.test_source_map import CtestTest, direct_command, list_cppcheck_tests
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "test").mkdir()
+            (repo / "test" / "testcond.cpp").write_text(
+                'class TestCondition : public TestFixture {\n'
+                'public:\n'
+                '    TestCondition() : TestFixture("TestCondition") {}\n'
+                'private:\n'
+                '    void run() override {\n'
+                '        TEST_CASE(assignAndCompare);\n'
+                '        TEST_CASE(comparison);\n'
+                '    }\n'
+                '    void assignAndCompare() {\n'
+                '        check("x");\n'
+                '    }\n'
+                '    void comparison() {\n'
+                '    }\n'
+                '};\n'
+                'REGISTER_TEST(TestCondition)\n', encoding="utf-8")
+            cases = list_cppcheck_tests(repo, "TestCondition")
+            self.assertEqual(cases, [("assignAndCompare", "test/testcond.cpp", 9),
+                                     ("comparison", "test/testcond.cpp", 12)])
+            ct = CtestTest("TestCondition", ["/b/bin/testrunner", "TestCondition"], "/b/bin")
+            cmd = direct_command(ct, "comparison", "cppcheck", 30)
+            self.assertTrue(cmd.endswith("/b/bin/testrunner TestCondition::comparison"), cmd)

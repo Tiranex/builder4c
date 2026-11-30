@@ -1,0 +1,10 @@
+{
+  "_comment": "Versiones para el escenario cross-version. El id es el numero del bug en el bugs_list_new.json de Defects4C (ordenado por fecha) y el commit es su commit_after. Se usan los bugs 4, 7, 10, 13 y 14 (2019-02 a 2022-10), espaciados en el tiempo. Los bugs 1-3 (2017-2018) son anteriores a la separacion en include/fmt/format-inl.h + src/format.cc que se muta.",
+  "versions": [
+    {"id": "4", "commit": "287eaab3b2777daa5d0d0cf72d977196ba54efb7", "date": "2019-02-26", "label": "Defects4C bug 4 (commit_after)", "source": "defects4c"},
+    {"id": "7", "commit": "e6b37b4aff1a673cb735b9b287aa637142120f6d", "date": "2019-12-22", "label": "Defects4C bug 7 (commit_after)", "source": "defects4c"},
+    {"id": "10", "commit": "279d698e1b37f3f0a9b5c21b12198894d31c381d", "date": "2020-08-03", "label": "Defects4C bug 10 (commit_after)", "source": "defects4c"},
+    {"id": "13", "commit": "6a1346405949ca1cf5befc5e83c6c66c86e4f9d1", "date": "2022-02-17", "label": "Defects4C bug 13 (commit_after)", "source": "defects4c"},
+    {"id": "14", "commit": "cd7202e0399677942a5428a7db9dec1d3c8b5c45", "date": "2022-10-16", "label": "Defects4C bug 14 (commit_after)", "source": "defects4c"}
+  ]
+}

@@ -8,7 +8,9 @@
     "before_install": [],
     "c_compile": {
         "build": "ninja",
-        "build_flags": ["-DBUILD_TESTS=on","-DCMAKE_C_COMPILER_LAUNCHER=ccache","-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"],
+        "build_flags": [
+            "-DBUILD_TESTS=on"
+        ],
         "test": "ctest",
         "test_flags": [],
         "clean": "git"

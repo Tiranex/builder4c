@@ -1,1 +1,32 @@
-{"pre_configure": ["python3 utils/git-sync-deps"], "cmake_flags": ["-DSPIRV_SKIP_EXECUTABLES=OFF", "-DSPIRV_WERROR=OFF"]}
+{
+  "_comment": "Dependencias con utils/git-sync-deps (DEPS de cada commit). Cada test ctest es un binario gtest y se expande en sus casos (test_expansion=gtest). Se mutan pases de source/opt presentes en las cinco versiones, entre ellos los de los bugs de Defects4C (ccp_pass, folding_rules, value_number_table, upgrade_memory_model, register_pressure).",
+  "pre_configure": [
+    "python3 utils/git-sync-deps"
+  ],
+  "cmake_flags": [
+    "-DSPIRV_SKIP_EXECUTABLES=OFF",
+    "-DSPIRV_WERROR=OFF",
+    "-DSPIRV_BUILD_FUZZER=OFF"
+  ],
+  "sources": [
+    "source/opt/ccp_pass.cpp",
+    "source/opt/value_number_table.cpp",
+    "source/opt/register_pressure.cpp",
+    "source/opt/upgrade_memory_model.cpp",
+    "source/opt/fold.cpp",
+    "source/opt/constants.cpp",
+    "source/opt/simplification_pass.cpp",
+    "source/opt/dead_branch_elim_pass.cpp",
+    "source/opt/local_single_store_elim_pass.cpp",
+    "source/opt/const_folding_rules.cpp"
+  ],
+  "test_expansion": "gtest",
+  "max_tests": 0,
+  "max_mutants": 0,
+  "test_workers": 4,
+  "mutant_budget_s": 600,
+  "mutation_deadline_s": 43200,
+  "coverage_max_tests": 0,
+  "coverage_deadline_s": 14400,
+  "ctest_timeout": 120
+}

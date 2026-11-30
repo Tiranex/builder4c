@@ -1,0 +1,40 @@
+{
+  "_comment": "Versiones para el escenario cross-version. El id es el numero del bug en el bugs_list_new.json de Defects4C (ordenado por fecha) y el commit es su commit_after. Se usan los bugs 16, 20, 24, 28 y 31 (2019-12 a 2022-11): desde el 16 el testrunner registra cada fixture en CTest y admite ejecutar un caso suelto (testrunner TestX::caso); los anteriores solo tienen un test ctest con toda la suite.",
+  "versions": [
+    {
+      "id": "16",
+      "commit": "6f2879a59b2c71b1fdb472471412c4b73184fea0",
+      "date": "2019-12-11",
+      "label": "Defects4C bug 16 (commit_after)",
+      "source": "defects4c"
+    },
+    {
+      "id": "20",
+      "commit": "f1169bf2b43fc1beab0da21e430adaa0a7a9eb49",
+      "date": "2020-12-27",
+      "label": "Defects4C bug 20 (commit_after)",
+      "source": "defects4c"
+    },
+    {
+      "id": "24",
+      "commit": "6a81b4c17c87241c6f205e9d47ebc9b5af7f0f38",
+      "date": "2021-07-30",
+      "label": "Defects4C bug 24 (commit_after)",
+      "source": "defects4c"
+    },
+    {
+      "id": "28",
+      "commit": "c4dcfef38564e97442fb6c122f5e67c908e0c665",
+      "date": "2022-04-05",
+      "label": "Defects4C bug 28 (commit_after)",
+      "source": "defects4c"
+    },
+    {
+      "id": "31",
+      "commit": "caa6ff7c2a6ef64df53e04701944aaa4712a1915",
+      "date": "2022-11-10",
+      "label": "Defects4C bug 31 (commit_after)",
+      "source": "defects4c"
+    }
+  ]
+}

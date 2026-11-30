@@ -387,7 +387,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     #   sources (lista explicita), max_sources, max_tests (0 = todos los que
     #   cubren), max_mutants, mutant_budget_s, mutation_deadline_s,
     #   coverage_max_tests, coverage_deadline_s, test_expansion
-    #   ("gtest"|"cmocka"|"catch2"), expand_tests (regex: que tests ctest se
+    #   ("gtest"|"cmocka"|"catch2"|"cppcheck"), expand_tests (regex: que tests ctest se
     #   expanden), exclude_tests (regex sobre nombres ctest)
     max_tests = int(overrides.get("max_tests", MAX_TESTS))
     max_mutants = int(overrides.get("max_mutants", max_mutants))
@@ -402,7 +402,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
         max_tests = min(max_tests or 10, 10)
         # max_mutants=0 es 'sin limite': en el humo siguen siendo 5
         max_mutants = min(max_mutants, 5) if max_mutants else 5
-        cov_max_tests = min(cov_max_tests, 40)
+        cov_max_tests = min(cov_max_tests, 40) if cov_max_tests else 40
         mutation_deadline = min(mutation_deadline, 900)
         progress.log("  modo --smoke: 10 tests, 5 mutantes, 40 tests de cobertura")
 

@@ -644,7 +644,12 @@ def direct_command(ctest: CtestTest, sub: str, mode: str, timeout_s: int,
         b = build_dir.rstrip("/")
         exe = exe.replace(b, alt_build_dir.rstrip("/"), 1)
         cwd = cwd.replace(b, alt_build_dir.rstrip("/"), 1)
-    spec = catch2_escape(sub) if mode == "catch2" else sub
+    if mode == "catch2":
+        spec = catch2_escape(sub)
+    elif mode == "cppcheck":
+        spec = f"{ctest.name}::{sub}"     # testrunner TestX::caso
+    else:
+        spec = sub
     limit = max(1, int(timeout_s) - 2)
     return (f"cd {shlex.quote(cwd)} && exec timeout -k 5 {limit} "
             f"{shlex.quote(exe)} {shlex.quote(spec)}")
@@ -776,6 +781,45 @@ def list_cmocka_tests(index: TestIndex, ctest: Optional[CtestTest], name: str) -
     return []
 
 
+_CPPCHECK_FIXTURE_RE = re.compile(r'\bTestFixture\s*\(\s*"(\w+)"\s*\)')
+_CPPCHECK_CASE_RE = re.compile(r"^[ \t]*TEST_CASE\s*\(\s*(\w+)\s*\)", re.M)
+
+
+def list_cppcheck_tests(repo_dir: Path, fixture: str,
+                        cache: Optional[Dict[str, List[Tuple[str, str, int]]]] = None
+                        ) -> List[Tuple[str, str, int]]:
+    """Casos de un fixture del testrunner de cppcheck: [(caso, fichero, linea
+    de su funcion)]. El fixture se declara con `TestFixture("TestX")` en su
+    constructor y sus casos con `TEST_CASE(nombre)` en run(); se ejecutan con
+    `testrunner TestX::nombre`. Con varios fixtures en un fichero, cada
+    TEST_CASE pertenece al ultimo fixture declarado antes que el."""
+    if cache is None:
+        cache = {}
+    if not cache:
+        test_dir = Path(repo_dir) / "test"
+        for path in sorted(test_dir.glob("*.cpp")):
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            fixtures = [(m.start(), m.group(1)) for m in _CPPCHECK_FIXTURE_RE.finditer(text)]
+            if not fixtures:
+                continue
+            rel = path.relative_to(repo_dir).as_posix()
+            for m in _CPPCHECK_CASE_RE.finditer(text):
+                owner = [name for off, name in fixtures if off < m.start()]
+                fx = owner[-1] if owner else fixtures[0][1]
+                name = m.group(1)
+                fn = re.search(r"^[ \t]*(?:[\w:<>]+[ \t]+)*" + re.escape(name)
+                               + r"[ \t]*\([^;{]*\)[^;{]*\{", text, re.M)
+                line = _line_of(text, fn.start()) if fn else _line_of(text, m.start())
+                cases = cache.setdefault(fx, [])
+                if name not in [c[0] for c in cases]:
+                    cases.append((name, rel, line))
+        cache.setdefault("", [])   # marca de cache construida
+    return list(cache.get(fixture, []))
+
+
 def expand_tests(test_ids: List[str], mode: str, ctest_tests: Dict[str, CtestTest],
                  index: TestIndex, timeout: int = 60,
                  only: Optional["re.Pattern"] = None) -> List[str]:
@@ -788,12 +832,17 @@ def expand_tests(test_ids: List[str], mode: str, ctest_tests: Dict[str, CtestTes
     `only` (regex) limita que tests ctest se expanden (Catch2: RunTests, que
     ejecuta la suite completa). Si no se puede listar, se deja tal cual."""
     out: List[str] = []
+    cppcheck_cache: Dict[str, List[Tuple[str, str, int]]] = {}
     for tid in test_ids:
         ct = ctest_tests.get(tid)
         subs: List[str] = []
         if only is not None and not only.search(tid):
             out.append(tid)
             continue
+        if mode == "cppcheck":
+            for name, rel, line in list_cppcheck_tests(index.repo_dir, tid, cppcheck_cache):
+                subs.append(name)
+                index.listed[f"{tid}{SUBTEST_SEP}{name}"] = (rel, line, name)
         if mode == "gtest" and ct and ct.exe and \
                 not any(a.startswith("--gtest_filter") for a in ct.command):
             subs = list_gtest_tests(ct.exe, ct.working_dir, timeout)

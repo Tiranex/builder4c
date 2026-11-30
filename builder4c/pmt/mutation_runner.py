@@ -165,7 +165,7 @@ def main(argv=None) -> int:
     # enlace test -> codigo fuente y expansion en sub-tests (proyectos CMake):
     #   ctest_build_dir : build del que sacar `ctest --show-only=json-v1`
     #   repo_dir        : raiz del repo (por defecto la del mutation.json)
-    #   test_expansion  : "gtest" | "cmocka" | "catch2" | "" -> ejecutar cada
+    #   test_expansion  : "gtest" | "cmocka" | "catch2" | "cppcheck" | "" -> ejecutar cada
     #                     caso del binario por separado (GTEST_FILTER, shim
     #                     cmocka + CMOCKA_TEST_FILTER, o el binario Catch2
     #                     llamado directamente con el nombre del TEST_CASE)
@@ -192,8 +192,8 @@ def main(argv=None) -> int:
         cobertura cuyo binario sustituye al del build normal."""
         base, sub = (split_subtest(test_name) if test_name in expanded_ids
                      else (test_name, ""))
-        if sub and test_expansion == "catch2":
-            return direct_command(ctest_tests[base], sub, "catch2",
+        if sub and test_expansion in ("catch2", "cppcheck"):
+            return direct_command(ctest_tests[base], sub, test_expansion,
                                   (limit_s + 2) if limit_s else timeout_s,
                                   ctest_build_dir, coverage_build)
         if anchor_regex:  # modo ctest: -R con el nombre anclado y escapado
