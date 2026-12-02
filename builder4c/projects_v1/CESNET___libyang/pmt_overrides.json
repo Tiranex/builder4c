@@ -30,7 +30,7 @@
   "max_mutants": 0,
   "test_workers": 4,
   "mutant_budget_s": 600,
-  "mutation_deadline_s": 43200,
+  "mutation_deadline_s": 86400,
   "coverage_max_tests": 500,
   "coverage_deadline_s": 3000,
   "ctest_timeout": 60
