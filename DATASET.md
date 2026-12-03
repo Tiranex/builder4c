@@ -1,21 +1,22 @@
 # Dataset PMT C/C++: cómo se generó y en qué difiere del de Java
 
 Este documento describe el dataset de *Predictive Mutation Testing* de
-`dataset_versions/`: 14 versiones de tres proyectos C/C++ reales con el mismo
+`dataset_versions/`: 29 versiones de seis proyectos C/C++ reales con el mismo
 esquema que los datasets Java generados con
 [Major](https://mutation-testing.org/) (`<Proyecto>_<versión>_results.csv`, 19
 columnas, y `_test_map.csv`). Recoge las decisiones tomadas para generarlo y
 todas las diferencias con el dataset Java, para poder interpretar resultados
 obtenidos con él.
 
-**Total: 14 versiones, 51.246 mutantes (30.227 KILLED / 21.019 SURVIVED) y
-6.461 tests, todos con su código enlazado.** Las 14 versiones pasan la
-verificación estática y la reejecución (`dataset_versions/verification.md`).
+**Total: 29 versiones de 6 proyectos, 107.658 mutantes (69.768 KILLED /
+37.890 SURVIVED) y 16.386 tests, todos con su código enlazado.** Las 29
+versiones pasan la verificación estática y la reejecución
+(`dataset_versions/verification.md`); ninguna es parcial.
 
-Operadores: ROR 11.543, STD 11.827, LVR 10.794, COR 9.689 (3.610 sobre la
-condición simple de un `if`/`while` y 1.033 que sustituyen una condición
-compuesta entera, `&& → FALSE` y `|| → TRUE`), AOR 7.393. Tipos de muerte: FAIL 26.581, EXC
-2.605, TIME 1.041.
+Operadores: COR 29.365 (10.835 sobre la condición simple de un `if`/`while`
+y 4.852 que sustituyen una condición compuesta entera, `&& → FALSE` y
+`|| → TRUE`), ROR 28.743, LVR 21.342, STD 17.266, AOR 10.942. Tipos de
+muerte: FAIL 54.017, EXC 13.683, TIME 2.068.
 
 ## 1. Versiones y commits
 
@@ -23,46 +24,87 @@ Cada versión es un commit fijo, registrado en `projects_v1/<p>/versions.json` y
 en el `meta.json` de la propia versión (`commit`, `version_label`,
 `version_date`). Las versiones de un proyecto están separadas en el tiempo,
 para el escenario *cross-version* (entrenar con versiones anteriores y probar
-en una posterior); los tres proyectos permiten además el escenario
+en una posterior); los seis proyectos permiten además el escenario
 *cross-project*.
 
-| Proyecto | Versión | Qué es | Fecha | Commit | Ficheros mutados | Candidatos | No compilan | Fuera de presupuesto | Relacionales sobre `NULL` | Mutantes | KILLED | SURVIVED | Tests |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CESNET/libyang (C) | `libyang_8` | Defects4C bug 8 (commit_after) | 2021-05-25 | `350a6bf69e03` | 17 | 5.985 | 1.623 | 5 | 0 | 4.357 | 2.613 | 1.744 | 363 |
-| CESNET/libyang (C) | `libyang_10` | Defects4C bug 10 (commit_after) | 2022-01-24 | `f128972045a5` | 17 | 7.008 | 1.893 | 5 | 0 | 5.110 | 3.011 | 2.099 | 403 |
-| CESNET/libyang (C) | `libyang_13` | Defects4C bug 13 (commit_after) | 2022-05-10 | `140ede9c075c` | 17 | 7.138 | 1.939 | 5 | 0 | 5.194 | 3.088 | 2.106 | 412 |
-| CESNET/libyang (C) | `libyang_15` | Defects4C bug 15 (commit_after) | 2022-12-20 | `ea0f96cf45de` | 17 | 7.225 | 1.956 | 5 | 0 | 5.264 | 3.147 | 2.117 | 412 |
-| awslabs/aws-c-common (C) | `aws-c-common_1` | v0.9.0 | 2023-07-18 | `5c736d5c39a7` | 14 | 6.290 | 1.979 | 0 | 88 | 4.223 | 2.492 | 1.731 | 428 |
-| awslabs/aws-c-common (C) | `aws-c-common_2` | v0.10.0 | 2024-10-23 | `f41b772f0de9` | 15 | 6.477 | 2.318 | 1 | 90 | 4.068 | 2.400 | 1.668 | 448 |
-| awslabs/aws-c-common (C) | `aws-c-common_3` | v0.12.0 | 2025-03-13 | `7fb0071ab881` | 15 | 6.493 | 2.318 | 0 | 94 | 4.081 | 2.395 | 1.686 | 451 |
-| awslabs/aws-c-common (C) | `aws-c-common_4` | `main` del 2025-10-28 | 2025-10-28 | `192ab0d6ce3b` | 15 | 6.523 | 2.330 | 0 | 94 | 4.099 | 2.404 | 1.695 | 463 |
-| awslabs/aws-c-common (C) | `aws-c-common_5` | v1.0.0 | 2026-08-25 | `3d274e1af954` | 15 | 7.120 | 2.395 | 0 | 92 | 4.633 | 2.729 | 1.904 | 498 |
-| catchorg/Catch2 (C++) | `Catch2_1` | v3.1.0 | 2022-07-17 | `97c48e0c343d` | 17 | 2.482 | 616 | 0 | 0 | 1.866 | 1.098 | 768 | 432 |
-| catchorg/Catch2 (C++) | `Catch2_2` | v3.4.0 | 2023-07-13 | `6e79e682b726` | 17 | 2.470 | 622 | 0 | 0 | 1.848 | 1.102 | 746 | 467 |
-| catchorg/Catch2 (C++) | `Catch2_3` | v3.7.0 | 2024-08-14 | `31588bb4f56b` | 18 | 2.788 | 712 | 0 | 0 | 2.076 | 1.190 | 886 | 537 |
-| catchorg/Catch2 (C++) | `Catch2_4` | v3.10.0 | 2025-08-25 | `25319fd3047c` | 18 | 2.816 | 712 | 1 | 0 | 2.103 | 1.208 | 895 | 550 |
-| catchorg/Catch2 (C++) | `Catch2_5` | `devel` del 2026-09-14 | 2026-09-14 | `02f8b5593a15` | 18 | 3.086 | 761 | 1 | 0 | 2.324 | 1.350 | 974 | 597 |
-| **Total** | | | | | | **73.901** | **22.174** | **23** | **458** | **51.246** | **30.227** | **21.019** | **6.461** |
+| Proyecto | Versión | Qué es | Fecha | Commit | Ficheros mutados | Candidatos | No compilan | Fuera de presupuesto | Mutantes | KILLED | SURVIVED | Tests |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CESNET/libyang (C) | `libyang_8` | Defects4C bug 8 | 2021-05-25 | `350a6bf69e03` | 17 | 5.992 | 585 | 5 | 5.402 | 3.481 | 1.921 | 363 |
+| CESNET/libyang (C) | `libyang_10` | Defects4C bug 10 | 2022-01-24 | `f128972045a5` | 17 | 7.008 | 732 | 5 | 6.271 | 3.998 | 2.273 | 403 |
+| CESNET/libyang (C) | `libyang_13` | Defects4C bug 13 | 2022-05-10 | `140ede9c075c` | 17 | 7.138 | 762 | 5 | 6.371 | 4.088 | 2.283 | 412 |
+| CESNET/libyang (C) | `libyang_15` | Defects4C bug 15 | 2022-12-20 | `ea0f96cf45de` | 17 | 7.225 | 765 | 5 | 6.455 | 4.156 | 2.299 | 412 |
+| awslabs/aws-c-common (C) | `aws-c-common_1` | v0.9.0 | 2023-07-18 | `5c736d5c39a7` | 14 | 6.202 | 1.982 | 0 | 4.220 | 2.630 | 1.590 | 428 |
+| awslabs/aws-c-common (C) | `aws-c-common_2` | v0.10.0 | 2024-10-23 | `f41b772f0de9` | 15 | 6.390 | 2.321 | 0 | 4.069 | 2.548 | 1.521 | 448 |
+| awslabs/aws-c-common (C) | `aws-c-common_3` | v0.12.0 | 2025-03-13 | `7fb0071ab881` | 15 | 6.402 | 2.321 | 0 | 4.081 | 2.551 | 1.530 | 451 |
+| awslabs/aws-c-common (C) | `aws-c-common_4` | `main` del 2025-10-28 | 2025-10-28 | `192ab0d6ce3b` | 15 | 6.429 | 2.333 | 0 | 4.096 | 2.557 | 1.539 | 463 |
+| awslabs/aws-c-common (C) | `aws-c-common_5` | v1.0.0 | 2026-08-25 | `3d274e1af954` | 15 | 7.031 | 2.398 | 0 | 4.633 | 2.880 | 1.753 | 498 |
+| catchorg/Catch2 (C++) | `Catch2_1` | v3.1.0 | 2022-07-17 | `97c48e0c343d` | 17 | 2.476 | 611 | 27 | 1.838 | 1.112 | 726 | 432 |
+| catchorg/Catch2 (C++) | `Catch2_2` | v3.4.0 | 2023-07-13 | `6e79e682b726` | 17 | 2.464 | 617 | 0 | 1.847 | 1.137 | 710 | 467 |
+| catchorg/Catch2 (C++) | `Catch2_3` | v3.7.0 | 2024-08-14 | `31588bb4f56b` | 18 | 2.795 | 710 | 1 | 2.084 | 1.263 | 821 | 537 |
+| catchorg/Catch2 (C++) | `Catch2_4` | v3.10.0 | 2025-08-25 | `25319fd3047c` | 18 | 2.825 | 710 | 0 | 2.115 | 1.283 | 832 | 550 |
+| catchorg/Catch2 (C++) | `Catch2_5` | `devel` del 2026-09-14 | 2026-09-14 | `02f8b5593a15` | 18 | 3.091 | 757 | 8 | 2.326 | 1.419 | 907 | 597 |
+| danmar/cppcheck (C++) | `cppcheck_16` | Defects4C bug 16 | 2019-12-11 | `6f2879a59b2c` | 10 | 7.846 | 2.672 | 0 | 5.174 | 3.425 | 1.749 | 327 |
+| danmar/cppcheck (C++) | `cppcheck_20` | Defects4C bug 20 | 2020-12-27 | `f1169bf2b43f` | 10 | 8.046 | 2.783 | 0 | 5.263 | 3.489 | 1.774 | 335 |
+| danmar/cppcheck (C++) | `cppcheck_24` | Defects4C bug 24 | 2021-07-30 | `6a81b4c17c87` | 10 | 8.326 | 2.903 | 0 | 5.423 | 3.577 | 1.846 | 348 |
+| danmar/cppcheck (C++) | `cppcheck_28` | Defects4C bug 28 | 2022-04-05 | `c4dcfef38564` | 10 | 8.451 | 2.905 | 0 | 5.546 | 3.633 | 1.913 | 364 |
+| danmar/cppcheck (C++) | `cppcheck_31` | Defects4C bug 31 | 2022-11-10 | `caa6ff7c2a6e` | 10 | 8.910 | 2.969 | 0 | 5.941 | 3.969 | 1.972 | 386 |
+| fmtlib/fmt (C++) | `fmt_4` | Defects4C bug 4 | 2019-02-26 | `287eaab3b277` | 2 | 749 | 185 | 0 | 564 | 448 | 116 | 114 |
+| fmtlib/fmt (C++) | `fmt_7` | Defects4C bug 7 | 2019-12-22 | `e6b37b4aff1a` | 3 | 2.487 | 521 | 0 | 1.966 | 1.541 | 425 | 182 |
+| fmtlib/fmt (C++) | `fmt_10` | Defects4C bug 10 | 2020-08-03 | `279d698e1b37` | 3 | 2.559 | 510 | 0 | 2.049 | 1.608 | 441 | 258 |
+| fmtlib/fmt (C++) | `fmt_13` | Defects4C bug 13 | 2022-02-17 | `6a1346405949` | 3 | 3.349 | 806 | 0 | 2.543 | 1.756 | 787 | 286 |
+| fmtlib/fmt (C++) | `fmt_14` | Defects4C bug 14 | 2022-10-16 | `cd7202e03996` | 3 | 1.692 | 522 | 0 | 1.170 | 683 | 487 | 288 |
+| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_1` | Defects4C bug 1 | 2019-10-18 | `6a9be627c760` | 10 | 5.315 | 2.208 | 0 | 3.107 | 2.034 | 1.073 | 1.345 |
+| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_3` | Defects4C bug 3 | 2019-11-19 | `0391d0823ebf` | 10 | 5.350 | 2.226 | 0 | 3.124 | 2.042 | 1.082 | 1.363 |
+| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_6` | Defects4C bug 6 | 2020-08-13 | `948577c5df3a` | 10 | 5.537 | 2.332 | 0 | 3.205 | 2.084 | 1.121 | 1.408 |
+| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_8` | Defects4C bug 8 | 2022-02-11 | `0ad83f9139da` | 10 | 5.704 | 2.411 | 0 | 3.293 | 2.136 | 1.157 | 1.430 |
+| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_11` | Defects4C bug 11 | 2022-08-10 | `0a43a84e0224` | 10 | 6.069 | 2.587 | 0 | 3.482 | 2.240 | 1.242 | 1.491 |
+| **Total** | | | | | | **153.858** | **46.144** | **56** | **107.658** | **69.768** | **37.890** | **16.386** |
 
 `Candidatos` son los mutantes generados en líneas cubiertas;
-`Mutantes = Candidatos − No compilan − Fuera de presupuesto − Relacionales
-sobre NULL` (ver la sección 2).
+`Mutantes = Candidatos − No compilan − Fuera de presupuesto` (ver la
+sección 2).
 
-- **libyang** (C): el id es el número de bug de Defects4C (lista ordenada por
-  fecha) y el commit es su `commit_after`, el que arregla el bug. Se usan los
-  bugs 8, 10, 13 y 15, los cuatro más espaciados de los que funcionan. Los
-  anteriores no sirven: del 1 al 5 son libyang 1.x o el primer libyang 2, sin
-  los ficheros mutados ni la suite `tests/utests`, y en el 6 solo existen 5
-  de los 17 ficheros mutados.
+- **Defects4C**: en libyang, cppcheck, fmt y SPIRV-Tools el id de versión es
+  el número del bug en la lista de Defects4C (ordenada por fecha) y el commit
+  es su `commit_after`, el que arregla el bug. Se eligen bugs espaciados en
+  el tiempo en los que existen los ficheros mutados y la suite de tests.
+- **libyang** (C): bugs 8, 10, 13 y 15. Del 1 al 5 son libyang 1.x o el
+  primer libyang 2, sin los ficheros mutados ni la suite `tests/utests`, y en
+  el 6 solo existen 5 de los 17 ficheros mutados.
 - **aws-c-common** (C): Defects4C solo tiene un bug, de 2018, en el que faltan
   la mitad de los ficheros; se usan releases separadas en el tiempo, con id
   correlativo por fecha.
 - **Catch2** (C++): no está en Defects4C; releases de Catch2 v3 (v2 es otra
   base de código), con id correlativo por fecha.
+- **cppcheck** (C++): bugs 16, 20, 24, 28 y 31. Desde el 16 el `testrunner`
+  registra cada fixture en CTest y permite ejecutar un caso suelto
+  (`testrunner TestX::caso`); antes solo había un test CTest con toda la
+  suite. Se mutan diez ficheros de checks de `lib/` presentes en las cinco
+  versiones.
+- **fmt** (C++): bugs 4, 7, 10, 13 y 14 (del 1 al 3 son anteriores a la
+  separación en `include/fmt/format-inl.h` + `src/format.cc`). Se mutan
+  `format-inl.h`, `src/format.cc` y `src/os.cc` (en el bug 4 aún se llamaba
+  `src/posix.cc` y se omite); no `format.h`/`core.h`, que incluye toda la
+  suite y obligaría a recompilarla entera por mutante.
+- **SPIRV-Tools** (C++): bugs 1, 3, 6, 8 y 11. Se mutan diez pases de
+  `source/opt/` presentes en las cinco versiones, entre ellos los de los bugs
+  de Defects4C (`ccp_pass`, `fold`, `value_number_table`,
+  `upgrade_memory_model`, `register_pressure`). Las dependencias se descargan
+  en la revisión fijada por cada commit (`utils/git-sync-deps`).
 - En cada proyecto se mutan **los mismos ficheros** en todas las versiones
   (`sources` de `pmt_overrides.json`); los que todavía no existen en un commit
   se omiten en esa versión (aws-c-common v0.9.0 no tiene `source/cbor.c`;
-  Catch2 v3.1.0 y v3.4.0 no tienen `catch_reporter_json.cpp`).
+  Catch2 v3.1.0 y v3.4.0 no tienen `catch_reporter_json.cpp`; fmt bug 4 no
+  tiene `src/os.cc`).
+- **Compilación con GCC 13** de commits antiguos (ajustes de build en
+  `versions.json`/`pmt_overrides.json`, que no tocan el código mutado):
+  Catch2 v3.1.0 con `-include cstdint`; cppcheck 16, 20 y 24 sin el manejador
+  de señales de la CLI (`-DNO_UNIX_SIGNAL_HANDLING`: dimensiona un array con
+  `SIGSTKSZ`, que ya no es constante en glibc ≥ 2.34) y el 16 con
+  `-include limits`; SPIRV-Tools con `-Wno-error=maybe-uninitialized` para el
+  googletest que trae y, en las versiones antiguas, el modo `'rU'` de
+  `utils/update_build_version.py` cambiado a `'r'` (eliminado en
+  Python 3.11).
 
 ## 2. Generación de mutantes
 
@@ -77,18 +119,23 @@ sobre NULL` (ver la sección 2).
    descartados está en `meta.json` (`discarded_no_compile`).
 4. **Presupuesto**: si los tests de un mutante no terminan en 600 s, el
    mutante se descarta entero (`discarded_budget`) para no dejar filas con la
-   matriz de tests incompleta. Si una versión agotara su tope de 12 h quedaría
-   marcada como parcial (`partial` en `meta.json`) y su verificación fallaría;
-   en este dataset no ocurre en ninguna versión.
+   matriz de tests incompleta. La fase de mutación de cada versión tiene un
+   tope (`mutation_deadline_s`: 12 h en aws-c-common y Catch2, 24 h en
+   libyang, cppcheck y fmt, 48 h en SPIRV-Tools); los candidatos se procesan
+   en un orden aleatorio fijo y, si se agotara, la versión quedaría marcada
+   como parcial (`partial` en `meta.json`) y su verificación fallaría. En
+   este dataset **ninguna versión es parcial**: libyang 10 y 15 (con 12 h) y
+   SPIRV-Tools 8 y 11 (con 24 h) no terminaron en la primera pasada y se
+   relanzaron completas con el tope actual.
 5. **Comparaciones con `NULL`**: Major muta `x == null` solo a `false` (y
    `x != null` a `true`), porque `<`, `<=`, `>`, `>=` no tipan con
-   referencias. Al no resolver tipos, el generador producía también
-   `p <= NULL`, que en C compila; ahora aplica la misma regla que Major
-   cuando un operando es `NULL`, `nullptr` o `(void *)0`. Este dataset se
-   generó antes del cambio y esos 458 mutantes (todos de aws-c-common) se
-   quitaron de las salidas, con todas sus filas en el raw
-   (`discarded_null_relational` en `meta.json`); cada mutante es
-   independiente, así que el resto no cambia.
+   referencias. Al no resolver tipos, el generador aplica la misma regla
+   cuando un operando es `NULL`, `nullptr` o `(void *)0`.
+6. **`true`/`false` en C sin `<stdbool.h>`**: libyang no incluye
+   `<stdbool.h>`, así que en ese proyecto las variantes que escriben un
+   booleano (COR de condición simple, ROR `→ TRUE/FALSE`, `&& → FALSE`,
+   `|| → TRUE`, LVR `true ↔ false`) escriben `1`/`0` (`bool_literals` en
+   `pmt_overrides.json`).
 
 Operadores y variantes, con los mismos nombres y etiquetas que el
 `mutants.log` de Major:
@@ -129,8 +176,8 @@ cómo se rellenan algunos campos en C/C++:
 | Campo | Java (Major) | C/C++ |
 |---|---|---|
 | `Class` | clase (`org.apache.commons.csv.CSVFormat`) | ruta del fichero mutado sin extensión, con puntos (`source/hash_table.c` → `source.hash_table`) |
-| `Method` | `nombre(tipos)` (`withDelimiter(char)`) | igual, con los tipos normalizados (`aws_hash_table_eq(const struct aws_hash_table*,...)`, `hexEscapeChar(std::ostream&,unsigned char)`) y, en C++, la clase del método (`TrackerBase::isComplete()`, `TestSpec::Filter::matches(TestCaseInfo const&)`) |
-| Nombre de test (`TestMethod`, `Tests`...) | `paquete.ClaseTest.metodo` | `<fichero del test>.<caso>`: `tests.hash_table_test.test_hash_table_eq`, `tests.utests.schema.test_schema_stmts.test_identity`; la parte de caso no lleva puntos y el último `.` separa siempre clase y caso |
+| `Method` | `nombre(tipos)` (`withDelimiter(char)`) | igual, con los tipos normalizados (`aws_hash_table_eq(const struct aws_hash_table*,...)`, `hexEscapeChar(std::ostream&,unsigned char)`) y, en C++, la clase del método (`TrackerBase::isComplete()`, `TestSpec::Filter::matches(TestCaseInfo const&)`), con los argumentos si es una especialización de plantilla (`cache_accessor<float>::compute_mul(...)`) |
+| Nombre de test (`TestMethod`, `Tests`...) | `paquete.ClaseTest.metodo` | `<fichero del test>.<caso>` (ver abajo) |
 | `SrcMethodKey`, `MutSrcLineNo`, `SrcLines` | método completo | función completa (desde la línea de su nombre, sin la llave final); un bloque abierto por una macro dentro de una función (`LY_ARRAY_FOR(...) {`) no se toma como función; en un constructor con lista de inicialización (`X::X(int a) : m_a(a), m_b{} {`) la función empieza en la firma del constructor |
 | `TestMethodCode` | el método de test | el código del caso con la granularidad más fina disponible (ver abajo) |
 | `MatchingIdx` | vacío | vacío |
@@ -141,13 +188,30 @@ Cómo se ejecuta y de dónde sale cada test:
   muchos casos, cada uno de esos casos. En `raw/testMap.csv` se guarda el
   nombre con el que se ejecuta (`ctest.<proyecto>[<test ctest>/<caso>]`) y en
   `*_test_sources.csv` la columna `CtestId`.
+- En el dataset el nombre es `<fichero del test>.<caso>`: el fichero hace de
+  clase (ruta sin extensión, con puntos) y el caso de método, con `.` y `/`
+  cambiados por `_`, de modo que el último `.` separa siempre clase y caso.
+  Ejemplos: `tests.hash_table_test.test_hash_table_eq` (aws-c-common),
+  `tests.utests.schema.test_schema_stmts.test_identity` (libyang),
+  `test.testcondition.alwaysTrue` (cppcheck),
+  `test.opt.ccp_test.CCPTest_CCPNoChangeFailureWithUnfoldableInstr` (gtest:
+  `Suite_Caso`) y `test.opt.fold_test.TestCase_FloatVectorInstructionFoldingTest_Case_0`
+  (gtest parametrizado: `Prefijo_Suite_Caso_N`).
 - `*_test_sources.csv` da para cada test el fichero, la línea, la función, la
   granularidad, la estrategia de enlace, el comando y una URL permanente a esa
   línea en el commit.
 
+| Proyecto | Qué es cada test | Cómo se ejecuta un caso |
+|---|---|---|
+| aws-c-common | un `AWS_TEST_CASE` (CTest ya los registra uno a uno) | `ctest -R ^<nombre>$` |
+| libyang | una función `UTEST()` de un binario cmocka `utest_<x>` | `ctest -R ^utest_<x>$` con `CMOCKA_TEST_FILTER=<función>` (shim `LD_PRELOAD`) |
+| Catch2 | un `TEST_CASE` de `SelfTest` (la suite `RunTests` dividida en sus casos) o un `add_test` de CTest | `SelfTest "<nombre del TEST_CASE>"` o `ctest -R ^<nombre>$` |
+| cppcheck | un `TEST_CASE(x)` de un fixture del `testrunner` | `testrunner TestX::x` |
+| fmt, SPIRV-Tools | un caso de un binario googletest (`TEST`, `TEST_F` o una instancia de un `TEST_P`) | `GTEST_FILTER=Suite.Caso ctest -R ^<binario>$` |
+
 | Granularidad | `TestMethodCode` |
 |---|---|
-| `function` | la función del caso: `AWS_TEST_CASE`, `UTEST` de cmocka (también cuando el `main()` que la registra está en otro fichero), `TEST_CASE` de Catch2, función de un `REGISTER_TEST_CASE` |
+| `function` | la función del caso: `AWS_TEST_CASE`, `UTEST` de cmocka (también cuando el `main()` que la registra está en otro fichero), `TEST_CASE` de Catch2 o de cppcheck, `TEST`/`TEST_F`/`TEST_P` de googletest (todas las instancias de un `TEST_P` comparten su código), función de un `REGISTER_TEST_CASE` |
 | `section` | el `TEST_CASE` sin las `SECTION` que ese test no ejecuta (Catch2 `-c <sección>`) |
 | `macro` | la invocación de la macro que genera el test, su `#define` expandido y las funciones que recibe |
 | `ctest` | la definición del test en CMake (`add_test`, `set_tests_properties` y el comando resuelto): tests de CLI de Catch2 que no ejecutan ningún caso |
@@ -172,12 +236,18 @@ Otros ficheros:
 
 ## 4. Ejecución
 
-1. **Build** de cada versión en su commit (CMake + Ninja, Release) y un
-   segundo build instrumentado (`--coverage -O0`).
+1. **Build** de cada versión en su commit (CMake + Ninja) en **Debug**, el
+   mismo tipo de build con que se mide la cobertura: las aserciones
+   (`assert`, `AWS_ASSERT`, `AWS_PRECONDITION`...) existen en el binario
+   mutado y sus mutantes se pueden matar. Un segundo build instrumentado
+   (`--coverage -O0`) mide la cobertura.
 2. **Línea base**: cada test se ejecuta sin mutar; los que fallan se
    descartan.
 3. **Cobertura**: matriz test ↔ línea con `gcov --json-format`, ejecutando
-   cada test por separado (equivale a `covMap`).
+   cada test por separado (equivale a `covMap`), con un tope de 4 h por
+   versión. Se miden primero los tests cuyo nombre menciona un fichero
+   mutado (o parte de su nombre) y después el resto. Solo SPIRV-Tools llega
+   al tope (ver la sección 5).
 4. **Mutantes**: por cada mutante se ejecutan todos los tests que cubren su
    línea, 4 en paralelo. Todo test que falla en paralelo se vuelve a ejecutar
    solo y su veredicto es el de esa ejecución aislada.
@@ -187,40 +257,47 @@ Otros ficheros:
      procesos de test se marcan como no volcables para que un crash no espere
      al volcado de memoria del sistema.
    - `TIME`: el test supera su límite, `max(3 s, 10 × t + 2 s)` con `t` lo que
-     tarda sin mutar (máximo 60 s), como en Major. Si más de 3 tests de un
-     mutante agotan el tiempo, se confirman 3 a solas y, si se repite, se
-     aceptan todos (bucle infinito sistemático).
+     tarda sin mutar (máximo 60 s, 120 s en cppcheck y SPIRV-Tools), como en
+     Major. Si más de 3 tests de un mutante agotan el tiempo, se confirman 3 a
+     solas y, si se repite, se aceptan todos (bucle infinito sistemático).
 6. **Dataset y verificación**: `pmt.build_dataset` construye los CSV y
    `pmt.verify_dataset` los comprueba en cada versión (ver
    `dataset_versions/verification.md`). La reejecución reaplica 20 mutantes
-   KILLED y 20 SURVIVED por versión: 556 en total, porque en aws-c-common_2 a
-   _5 uno de los 40 era una comparación con `NULL` quitada después.
+   KILLED y 20 SURVIVED por versión (1.160 en total) y todos reproducen su
+   resultado.
+7. **Correcciones posteriores** (`pmt.fix_raw`, sin repetir la mutación,
+   anotadas en `post_fixes` del `meta.json`): en fmt 7, 10, 13 y 14 el
+   `Method` de 28 a 301 mutantes por versión recibe los argumentos de la
+   especialización de plantilla (`cache_accessor<float>` frente a
+   `cache_accessor<double>`, que antes compartían nombre); en SPIRV-Tools 6,
+   8 y 11 un test gtest listado dos veces (dos `TEST_F(PassClassTest,
+   UnreachableMerge)` en ficheros distintos del mismo binario, que el filtro
+   ejecuta siempre juntos) queda como un solo test; y en las cinco versiones
+   de SPIRV-Tools los casos de `TEST_P` instanciados (unos 700 por versión)
+   se enlazan a su `TEST_P` (antes, a un fichero que no era de tests). Los
+   CSV se regeneraron con la herramienta corregida y se volvieron a
+   verificar.
 
 Entorno: Ubuntu 24.04, GCC 13.3, CMake 3.28, ejecución nativa
-(`builder4c/native/`) en un servidor de 64 hilos. Cada versión registra en
-`meta.json` el commit de la herramienta con que se generó (`tool_commit`).
+(`builder4c/native/`) en un servidor compartido de 64 hilos, con `nice`. Cada
+versión registra en `meta.json` el commit de la herramienta con que se generó
+(`tool_commit`).
 
-Tiempo: las 14 versiones se procesaron en 8 tandas paralelas (con `nice`, en
-un servidor compartido) en unas 10 h de reloj. Cada versión tardó entre 3,5
-y 5,2 h (57,5 h en total), sin contar los ~5 min de su verificación.
+Tiempo: una primera pasada con 22 tandas paralelas (2026-11-30 22:48 →
+2026-12-02 03:30, ~29 h de reloj) y el relanzamiento de las cuatro versiones
+que agotaron su tope (~21 h). Cada versión tardó entre 0,8 h (fmt 4) y 28 h
+(SPIRV-Tools); 296 h de cómputo en total (detalle en
+`dataset_versions/report.md`).
 
 ## 5. Limitaciones conocidas
 
-- **Aserciones** (se corregirá en la próxima generación): los mutantes se
-  compilaron en Release (`NDEBUG`) y la cobertura se midió en Debug. Las
-  líneas de `assert()`, `AWS_ASSERT`, `AWS_PRECONDITION` y `AWS_POSTCONDITION`
-  cuentan como cubiertas, pero en el binario mutado no existen: sus 3.834
-  mutantes (aws-c-common 2.003, libyang 1.498, Catch2 333) quedan siempre
-  SURVIVED. La herramienta ya compila los mutantes con el mismo tipo de build
-  que la cobertura (`mutation_build_type`, Debug por defecto).
-- **TRUE/FALSE en libyang** (se corregirá en la próxima generación): libyang
-  no incluye `<stdbool.h>`, así que las variantes que escriben `true`/`false`
-  (COR de condición simple, ROR `→ TRUE/FALSE`, `&& → FALSE`, `|| → TRUE`)
-  no compilaron; faltan unas 2.250 en las cuatro versiones. Ahora se escriben
-  `1`/`0` en ese proyecto (`bool_literals`).
-- En Catch2 v3.7.0 y posteriores, el cuerpo del constructor de
-  `JsonReporter` (lista de inicialización con llaves) no se reconoció como
-  función al generar los mutantes y no tiene mutantes.
+- **SPIRV-Tools, cobertura parcial de la suite**: sus binarios gtest suman
+  entre 53.773 y 57.028 casos por versión y en el tope de 4 h se midió la
+  cobertura de unos 20.100–23.000. Se miden primero los casos cuyo nombre
+  menciona un pase mutado; los no medidos no forman parte de la versión. En
+  SPIRV-Tools la matriz de tests es por tanto una muestra de la suite (1.345
+  a 1.491 tests que cubren los pases mutados), y un mutante SURVIVED podría
+  morir con un caso no medido.
 - **Sin tipos**: los operadores son textuales; un mutante que no compila se
   descarta, pero algunos mutantes válidos pueden ser equivalentes o
   semánticamente extraños (p. ej. `POS → NEG` sobre un `unsigned`).
@@ -235,10 +312,37 @@ y 5,2 h (57,5 h en total), sin contar los ~5 min de su verificación.
   no ejecutan ningún `TEST_CASE`; su código es su definición en CMake. Con
   `valgrind` instalado, Catch2 no registra el test de CLI
   `MultiReporter::CapturingReportersDontPropagateStdOut`.
+- googletest: dos casos con el mismo nombre completo en un binario (en
+  espacios de nombres anónimos de ficheros distintos) son un solo test, porque
+  el filtro los ejecuta juntos; su código es el de una de las dos
+  definiciones.
 - En C++, el calificador de clase de `Method` se toma del texto: si un método
   se define fuera de la clase con el namespace delante (`ns::Clase::f`), el
   namespace aparece en el calificador.
 - Los ficheros son grandes porque `Tests` y `PassingTests` repiten en cada
   fila la lista de tests que cubren el mutante, como en el esquema Java.
 - `source_snapshot/` contiene código de los proyectos originales:
-  aws-c-common (Apache-2.0), libyang (BSD-3-Clause) y Catch2 (BSL-1.0).
+  aws-c-common (Apache-2.0), libyang (BSD-3-Clause), Catch2 (BSL-1.0),
+  cppcheck (GPL-3.0), fmt (MIT) y SPIRV-Tools (Apache-2.0).
+
+## 6. Cambios respecto a la generación anterior
+
+La generación anterior (2026-11-29: 14 versiones de libyang, aws-c-common y
+Catch2, 51.246 mutantes) se sustituye entera:
+
+- Tres proyectos nuevos (cppcheck, fmt y SPIRV-Tools, cinco versiones cada
+  uno, de Defects4C).
+- Mutantes compilados en Debug como la cobertura: antes, en Release
+  (`NDEBUG`), los mutantes en líneas de aserciones (3.834) quedaban siempre
+  SURVIVED.
+- libyang con `1`/`0` en lugar de `true`/`false` (unas 2.250 variantes que
+  antes no compilaban).
+- Constructores con lista de inicialización: su ventana empieza en la firma
+  (antes, en el último inicializador; en Catch2 el constructor de
+  `JsonReporter` no tenía mutantes).
+- Comparaciones con `NULL` con la regla de Major desde la generación (antes se
+  quitaron 458 mutantes después de generarlos).
+- Calificador con los argumentos de las especializaciones de plantilla,
+  tests gtest parametrizados enlazados a su `TEST_P` y nombres de caso
+  completos aunque lleven `/` (unos 10 casos de Catch2 por versión, antes
+  recortados a su último tramo).

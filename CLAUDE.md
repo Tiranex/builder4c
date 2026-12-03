@@ -258,6 +258,28 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       añadir 3 proyectos más (objetivo ~6 proyectos, ~28 versiones, ~100K
       mutantes, alguno grande; criterios: CTest, versiones separadas que
       compilen con los mismos ficheros, idealmente en Defects4C).
+- [x] **Dataset v3 (2026-12-03)**: 29 versiones de 6 proyectos, **107.658
+      mutantes** (69.768 KILLED / 37.890 SURVIVED), 16.386 tests todos con
+      código; las 29 `verify_dataset` OK (replay 20 → 1.160 reejecuciones) y
+      ninguna parcial. Proyectos nuevos de Defects4C: cppcheck (16, 20, 24,
+      28, 31; expansión `testrunner TestX::caso`), fmt (4, 7, 10, 13, 14) y
+      SPIRV-Tools (1, 3, 6, 8, 11). GCC 13: cppcheck 16/20/24 con
+      `-DNO_UNIX_SIGNAL_HANDLING` (+`-include limits` en 16), SPIRV con
+      `-Wno-error=maybe-uninitialized` y `'rU'`→`'r'` en
+      `update_build_version.py`. Primera pasada en 22 tandas (~29 h, código
+      ddedab5); libyang 10/15 y SPIRV 8/11 agotaron el tope y se relanzaron
+      completos con 24 h / 48 h (9ccfd7e, ~21 h). Después, sin repetir la
+      mutación (`pmt.fix_raw`, `post_fixes` en `meta.json`): especializaciones
+      de plantilla en el calificador (fmt `cache_accessor<float>`), test gtest
+      repetido fusionado (SPIRV 6/8/11), `TEST_P` instanciados enlazados a su
+      código (~700 por versión de SPIRV; antes caían en `tools/opt/opt.cpp`
+      por `exe_stem`) y nombres de caso completos con `/` (Catch2, SPIRV).
+      Commits 2da3bfb y 6b894f2. SPIRV: la cobertura se corta a las 4 h y
+      solo se miden ~20–23K de ~54–57K casos gtest (prioridad por nombre);
+      documentado como limitación. Montaje: `final_v3/` en el servidor →
+      `publish_dataset` → `dataset_v3/` (scripts de un solo uso fuera del
+      repo: `finalize3.py`, `apply_fixes.sh`, `relink.sh`). Documentación en
+      `DATASET.md` (incluye cambios respecto a la generación anterior).
 
 ## Resultados de la demo (Demo_1)
 
