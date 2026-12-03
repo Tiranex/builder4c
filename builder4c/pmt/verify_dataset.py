@@ -212,6 +212,15 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
         if t not in covered_by[m]:
             rep.error("kill_sin_cobertura", f"test {t} mutante {m}")
     muts = mutant_lines(raw)
+    # un mismo test dos veces en testMap (p. ej. dos TEST_F con el mismo
+    # nombre completo en un binario gtest) duplica sus filas de covMap/killMap
+    for n, c in Counter(tmap.values()).items():
+        if c > 1:
+            rep.error("test_repetido_en_testMap", n)
+    for kind, keys in (("covMap", cov), ("killMap", [(t, m) for t, m, _ in kill])):
+        for (t, m), c in Counter(keys).items():
+            if c > 1:
+                rep.error(f"fila_repetida_en_{kind}", f"test {t} mutante {m}")
 
     # --- test_map
     names = [r["TestMethod"] for r in tm_rows]

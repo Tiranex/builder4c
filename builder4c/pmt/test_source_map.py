@@ -861,7 +861,11 @@ def expand_tests(test_ids: List[str], mode: str, ctest_tests: Dict[str, CtestTes
             out.extend(f"{tid}{SUBTEST_SEP}{s}" for s in subs)
         else:
             out.append(tid)
-    return out
+    # un nombre repetido no es otro test: dos TEST_F con el mismo nombre
+    # completo en un binario gtest (en espacios de nombres anonimos de
+    # ficheros distintos) se listan dos veces, pero GTEST_FILTER los ejecuta
+    # siempre juntos. Se queda la primera aparicion.
+    return list(dict.fromkeys(out))
 
 
 def env_prefix_for(test_id: str, mode: str) -> str:

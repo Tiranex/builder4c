@@ -255,5 +255,46 @@ class ConstructorInitializerList(unittest.TestCase):
         self.assertEqual(extract_enclosing_method(CTOR_INIT_CPP, 9).start_line, 7)
 
 
+SPECIALIZATION_CPP = '''\
+template <typename T> struct cache_accessor;
+template <> struct cache_accessor<float> {
+  static int compute_mul(int u) { return u * 2; }
+};
+template <> struct cache_accessor< unsigned long , 2 > : base<int> {
+  static int compute_mul(int u) { return u * 3; }
+};
+template <typename T> struct holder<T*> {
+  T* get() { return p; }
+};
+auto cache_accessor<float>::other(int u) -> int { return u; }
+'''
+
+JAVA_GENERIC = '''\
+class Box<T> extends Base<T> {
+    T get() { return value; }
+}
+'''
+
+
+class TemplateSpecialization(unittest.TestCase):
+    """Los metodos de especializaciones distintas de una plantilla no
+    comparten calificador (fmt: cache_accessor<float> / <double>)."""
+
+    def test_specialization_args_in_qualifier(self):
+        from pmt.source_extract import find_functions
+        sigs = [f.qualified_signature for f in find_functions(SPECIALIZATION_CPP)]
+        self.assertEqual(sigs, [
+            "cache_accessor<float>::compute_mul(int)",
+            "cache_accessor<unsigned long,2>::compute_mul(int)",
+            "holder<T*>::get()",
+            "cache_accessor<float>::other(int)",
+        ])
+
+    def test_java_generic_class_unchanged(self):
+        from pmt.source_extract import find_functions
+        self.assertEqual([f.qualified_signature for f in find_functions(JAVA_GENERIC)],
+                         ["Box::get()"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -274,6 +274,20 @@ class SourceMapTests(unittest.TestCase):
         self.assertEqual(parse_gtest_listing(listing),
                          ["Suite.Name", "Suite.Other", "Prefix/Param.Case/0"])
 
+    def test_gtest_repeated_name_is_one_test(self):
+        # dos TEST_F(PassClassTest, UnreachableMerge) en ficheros distintos
+        # del mismo binario: gtest los lista dos veces y GTEST_FILTER los
+        # ejecuta juntos -> un solo test
+        from unittest import mock
+        ctest = {"opt_loops": CtestTest("opt_loops", ["/b/test_opt_loops"])}
+        listed = ["PassClassTest.A", "PassClassTest.UnreachableMerge",
+                  "PassClassTest.B", "PassClassTest.UnreachableMerge"]
+        with mock.patch("pmt.test_source_map.list_gtest_tests", return_value=listed):
+            ids = expand_tests(["opt_loops"], "gtest", ctest, self.index)
+        self.assertEqual(ids, ["opt_loops/PassClassTest.A",
+                               "opt_loops/PassClassTest.UnreachableMerge",
+                               "opt_loops/PassClassTest.B"])
+
     def test_csv_roundtrip(self):
         mapped = map_tests(["foo_works_test", "utest_range"], self.ctest, self.index)
         rows = {i + 1: ts for i, ts in enumerate(mapped)}

@@ -191,6 +191,32 @@ _CLASS_HEADER_RE = re.compile(
 _ANON_CLASS_RE = re.compile(r"\bnew\s+[\w.$<>?,\s\[\]]+\([^;{}]*\)\s*$")
 
 
+def _specialization_args(header_masked: str, cm: "re.Match") -> str:
+    """`<float>` de una especializacion de plantilla C++
+    (`template <> struct cache_accessor<float> {`), normalizada sin espacios
+    junto a la puntuacion; '' si no la hay. Sin ella las especializaciones
+    de una misma plantilla darian el mismo calificador a metodos distintos
+    (los definidos fuera de la clase ya lo llevan: `cache_accessor<float>::f`).
+    Solo con `template` en la cabecera: en Java `class Foo<T>` es la
+    declaracion generica, no una especializacion."""
+    if not re.search(r"\btemplate\b", header_masked[:cm.start(1)]):
+        return ""
+    rest = header_masked[cm.end(1):]
+    i = len(rest) - len(rest.lstrip())
+    if i >= len(rest) or rest[i] != "<":
+        return ""
+    depth = 0
+    for j in range(i, len(rest)):
+        if rest[j] == "<":
+            depth += 1
+        elif rest[j] == ">":
+            depth -= 1
+            if depth == 0:
+                args = " ".join(rest[i:j + 1].split())
+                return re.sub(r"\s*([<>,*&()\[\]])\s*", r"\1", args)
+    return ""
+
+
 def _ctor_init_colon(header_masked: str) -> Optional[int]:
     """Posicion del ':' que abre la lista de inicializacion de un
     constructor (`X::X(int a) : m_a(a), m_b{} {`), o None. Es el primer ':'
@@ -288,7 +314,8 @@ def find_functions(text: str) -> List[FunctionBlock]:
                 else:
                     cm = _CLASS_HEADER_RE.search(header_masked)
                     if cm:
-                        kind, cls_name = "class", cm.group(1)
+                        kind, cls_name = "class", cm.group(1) + \
+                            _specialization_args(header_masked, cm)
             stack.append((i, kind, cls_name, block))
             last_boundary = i + 1
         elif ch == "}" and depth_paren == 0:
