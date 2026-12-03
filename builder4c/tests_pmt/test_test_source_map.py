@@ -114,6 +114,14 @@ TEST(Suite, Name) {
 TEST_F(Fix, Other) {
     EXPECT_TRUE(true);
 }
+
+TEST_P(FoldTest, Case) {
+    EXPECT_TRUE(GetParam());
+}
+
+TYPED_TEST(TypedT, Works) {
+    EXPECT_TRUE(true);
+}
 """
 
 NUTS_TEST_C = """\
@@ -273,6 +281,20 @@ class SourceMapTests(unittest.TestCase):
                    "Prefix/Param.\n  Case/0\n")
         self.assertEqual(parse_gtest_listing(listing),
                          ["Suite.Name", "Suite.Other", "Prefix/Param.Case/0"])
+
+    def test_gtest_parameterized_and_typed(self):
+        # TEST_P instanciado (Prefix/Suite.Case/N) y TYPED_TEST (Suite/N.Case):
+        # su codigo es el del TEST_P / TYPED_TEST, no el fichero de un
+        # binario con nombre parecido
+        ct = CtestTest("gtest_bin", ["/b/tests/gtest_thing"])
+        for name, line, fn in [("gtest_bin/Prefix/FoldTest.Case/3", 11, "FoldTest.Case"),
+                               ("gtest_bin/FoldTest.Case/0", 11, "FoldTest.Case"),
+                               ("gtest_bin/TypedT/0.Works", 15, "TypedT.Works"),
+                               ("gtest_bin/Pre/TypedT/1.Works", 15, "TypedT.Works")]:
+            ts = resolve_test(name, ct, self.index)
+            self.assertEqual((ts.strategy, ts.granularity), ("gtest_filter", "function"), name)
+            self.assertEqual((ts.file, ts.line, ts.function),
+                             ("tests/gtest_thing.cc", line, fn), name)
 
     def test_gtest_repeated_name_is_one_test(self):
         # dos TEST_F(PassClassTest, UnreachableMerge) en ficheros distintos

@@ -440,9 +440,11 @@ def resolve_test(test_id: str, ctest: Optional[CtestTest], index: TestIndex) -> 
             ts.file, ts.line = rel, fns.get(sub, 0)
             ts.granularity, ts.strategy = "none", "subtest_unresolved"
             return ts
-        if "." in sub and sub in index.gtest:
-            rel, line = index.gtest[sub]
-            ts.file, ts.line, ts.function = rel, line, sub
+        # caso gtest; los parametrizados (Prefix/Suite.Name/3) y tipados
+        # (Suite/0.Name) se enlazan a su TEST_P/TYPED_TEST
+        if "." in sub and _gtest_key(sub) in index.gtest:
+            rel, line = index.gtest[_gtest_key(sub)]
+            ts.file, ts.line, ts.function = rel, line, _gtest_key(sub)
             ts.granularity, ts.strategy = "function", "gtest_filter"
             return ts
 
@@ -710,12 +712,19 @@ def prune_catch_sections(text: str, line: int, path: List[str]) -> Optional[List
 
 
 def _gtest_key(name: str) -> str:
-    """'Prefix/Suite.Name/0' -> 'Suite.Name'; 'Suite.Name' -> igual."""
-    core = name.split("/")[-2] if name.count("/") >= 2 else name
-    if "/" in core:
-        core = core.split("/")[-1]
-    parts = core.split(".")
-    return ".".join(parts[-2:]) if len(parts) >= 2 else core
+    """Nombre de un caso gtest -> 'Suite.Name' de su TEST/TEST_F/TEST_P:
+         Suite.Name                -> Suite.Name
+         Prefix/Suite.Name/3       -> Suite.Name   (TEST_P instanciado)
+         Suite.Name/3              -> Suite.Name   (TEST_P sin prefijo)
+         Suite/0.Name              -> Suite.Name   (TYPED_TEST)
+         Prefix/Suite/0.Name       -> Suite.Name   (TYPED_TEST_P)
+    El nombre del caso y de la suite no llevan '.' ni '/'."""
+    if "." not in name:
+        return name
+    suite_part, _, name_part = name.rpartition(".")
+    case = name_part.split("/")[0]
+    segs = [s for s in suite_part.split("/") if s and not s.isdigit()]
+    return f"{segs[-1]}.{case}" if segs else case
 
 
 def _relative_to_repo(arg: str, repo_dir: Path) -> str:

@@ -13,8 +13,9 @@ fuente mutado:
     tests/utests/schema/test_schema_stmts.c + utest_schema/test_identity
         -> tests.utests.schema.test_schema_stmts.test_identity
 
-La parte de metodo es el nombre del caso (sin el binario que lo ejecuta) y
-nunca lleva puntos: '.' -> '_', de modo que el ultimo '.' separa siempre
+La parte de metodo es el nombre del caso (sin el binario que lo ejecuta,
+completo aunque lleve '/') y nunca lleva puntos ni barras: '.' y '/' -> '_'
+(`Prefix/Suite.Name/3` -> `Prefix_Suite_Name_3`), de modo que el ultimo '.' separa siempre
 clase y metodo. Si dos tests quedan con el mismo nombre se numeran (_2,
 _3...) por TestNo. Sin test_sources.csv (demo, Java) se usa el nombre del
 testMap como hasta ahora (`Clase[metodo]` -> `Clase.metodo`).
@@ -46,8 +47,12 @@ def dataset_test_names(test_map: Dict[int, str], sources: Optional[Dict] = None
         ts = sources.get(no)
         if ts is not None and ts.file:
             cls = class_name_for_file(ts.file)
-        case = run_id.rpartition("/")[2] or run_id
-        name = f"{cls}.{case.replace('.', '_')}"
+        # el caso es todo lo que sigue al binario: un caso con '/' (gtest
+        # parametrizado `Prefix/Suite.Name/3`, Catch2 `X/level/1/b`) no se
+        # recorta a su ultimo tramo
+        _base, sep, sub = run_id.partition("/")
+        case = sub if sep and sub else (run_id.rpartition("/")[2] or run_id)
+        name = f"{cls}.{case.replace('.', '_').replace('/', '_')}"
         unique, k = name, 2
         while unique in used:
             unique, k = f"{name}_{k}", k + 1

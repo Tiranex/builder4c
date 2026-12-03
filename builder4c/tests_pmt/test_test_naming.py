@@ -35,6 +35,19 @@ class DatasetTestNames(unittest.TestCase):
         for n in names.values():
             self.assertNotIn(".", n.rpartition(".")[2])
 
+    def test_case_with_slashes_is_not_cut(self):
+        # gtest parametrizado y casos de Catch2 con '/': el caso completo
+        tmap = {1: "ctest.SPIRV-Tools[test_opt/TestCase/FoldTest.Case/0]",
+                2: "ctest.SPIRV-Tools[test_opt/TestCase/FoldTest.Case/1]",
+                3: "ctest.Catch2[RunTests/X/level/1/b]"}
+        src = {1: TestSource("test_opt/TestCase/FoldTest.Case/0", file="test/opt/fold_test.cpp"),
+               2: TestSource("test_opt/TestCase/FoldTest.Case/1", file="test/opt/fold_test.cpp"),
+               3: TestSource("RunTests/X/level/1/b", file="tests/SelfTest/Misc.tests.cpp")}
+        self.assertEqual(dataset_test_names(tmap, src),
+                         {1: "test.opt.fold_test.TestCase_FoldTest_Case_0",
+                          2: "test.opt.fold_test.TestCase_FoldTest_Case_1",
+                          3: "tests.SelfTest.Misc.tests.X_level_1_b"})
+
     def test_duplicates_are_numbered(self):
         tmap = {1: "ctest.P[bin_a/case]", 2: "ctest.P[bin_b/case]"}
         src = {1: TestSource("bin_a/case", file="t/x.c"), 2: TestSource("bin_b/case", file="t/x.c")}

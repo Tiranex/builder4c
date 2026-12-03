@@ -120,6 +120,11 @@ todas las columnas derivables coinciden al 100 %. Diferencias documentadas:
   dataset generado (ver seccion propia)
 - `publish_dataset.py` — monta el `dataset/` publicable a partir de las
   salidas del batch
+- `fix_raw.py` — corrige un raw ya generado sin repetir la mutacion:
+  recalcula el metodo de cada mutante de `mutants.log` con el extractor
+  actual y fusiona los tests de nombre repetido (renumerando los `TestNo`);
+  anota cada correccion en `meta.json` (`post_fixes`). Despues se regenera
+  el CSV con `build_dataset` y se verifica con `verify_dataset`
 
 Sin dependencias fuera de la libreria estandar de Python 3.8+.
 Tests unitarios: `python3 -m unittest discover -s tests_pmt` (desde `builder4c/`).
@@ -171,8 +176,9 @@ con enlace a su funcion:
 | Modo | Listado de casos | Ejecucion de un caso |
 |---|---|---|
 | `cmocka` | funciones `UTEST()` / `cmocka_unit_test*()` del fichero del binario | `LD_PRELOAD=libcmocka_filter.so CMOCKA_TEST_FILTER=<fn> ctest -R ^<test>$` |
-| `gtest` | `<exe> --gtest_list_tests` | `GTEST_FILTER=Suite.Name ctest -R ^<test>$` |
+| `gtest` | `<exe> --gtest_list_tests` (un nombre repetido, p. ej. dos `TEST_F` iguales en espacios de nombres anonimos de ficheros distintos, es un solo test: el filtro los ejecuta juntos) | `GTEST_FILTER=Suite.Name ctest -R ^<test>$` |
 | `catch2` | `<exe> --list-tests --verbosity high -r xml` (trae fichero y linea) | `cd <wd> && exec timeout -k 5 T <exe> "<nombre escapado>"` (sin ctest) |
+| `cppcheck` | `TEST_CASE(x)` de cada fixture `TestFixture("TestX")` en `test/*.cpp` (un test ctest por fixture con `-DREGISTER_TESTS=ON`) | `testrunner TestX::x` |
 
 - La cmocka 1.1.7 de Ubuntu **no** lee ninguna variable de filtro: la imagen
   Docker compila `docker/cmocka_filter.c`, un shim `LD_PRELOAD` que llama a
@@ -272,7 +278,9 @@ python3 -m pmt.verify_dataset --projects projects_v1 --replay 25     --project-d
   `commit_hash` de `project.json`). Ademas son errores: una misma funcion
   (`Class`, `Method`) con varias `SrcMethodKey`, un `TestMethodCode` que es
   el `main()` que registra el test, un `Method` distinto del de
-  `mutants.log` y una ejecucion parcial (`partial` en `meta.json`).
+  `mutants.log`, una ejecucion parcial (`partial` en `meta.json`), un
+  nombre de test repetido en `testMap.csv` y filas repetidas en
+  `covMap.csv`/`killMap.csv`.
 - **Dinamica** (`--replay N`, dentro del contenedor): reaplica N mutantes
   `KILLED` y N `SURVIVED` en sus offsets exactos, recompila y reejecuta sus
   tests: los `KILLED` deben volver a fallar y los `SURVIVED` pasar.
