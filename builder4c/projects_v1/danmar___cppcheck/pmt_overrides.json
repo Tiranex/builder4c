@@ -1,5 +1,5 @@
 {
-  "_comment": "Tests: testrunner con un test ctest por fixture (REGISTER_TESTS); con test_expansion=cppcheck cada fixture se expande en sus TEST_CASE(x) y cada caso se ejecuta con `testrunner TestX::x` (enlace a la funcion x del fichero del fixture). Los tests cfg-* (cppcheck sobre los .cfg) se excluyen. Se mutan ficheros de checks presentes en las cinco versiones.",
+  "_comment": "Tests: testrunner con un test ctest por fixture (REGISTER_TESTS); con test_expansion=cppcheck cada fixture se expande en sus TEST_CASE(x) y cada caso se ejecuta con `testrunner TestX::x` (enlace a la funcion x del fichero del fixture). Los tests cfg-* (cppcheck sobre los .cfg) se excluyen. Se mutan ficheros de checks (lib/check*.cpp) presentes en las cinco versiones: cada uno lo prueba su propio fixture, asi que un mutante solo ejecuta los casos de ese fixture. Ampliacion 2026-12: checkother, checkclass y checkstl, los tres checks mas grandes que faltaban. No se muta el nucleo (tokenize, symboldatabase, valueflow, astutils...): lo ejecuta toda la suite y cada mutante costaria miles de casos.",
   "cmake_flags": [
     "-DBUILD_TESTS=ON",
     "-DREGISTER_TESTS=ON",
@@ -17,7 +17,10 @@
     "lib/checkassert.cpp",
     "lib/checkvaarg.cpp",
     "lib/check64bit.cpp",
-    "lib/checkpostfixoperator.cpp"
+    "lib/checkpostfixoperator.cpp",
+    "lib/checkother.cpp",
+    "lib/checkclass.cpp",
+    "lib/checkstl.cpp"
   ],
   "test_expansion": "cppcheck",
   "exclude_tests": "^cfg-",
@@ -25,7 +28,7 @@
   "max_mutants": 0,
   "test_workers": 4,
   "mutant_budget_s": 600,
-  "mutation_deadline_s": 86400,
+  "mutation_deadline_s": 259200,
   "coverage_max_tests": 0,
   "coverage_deadline_s": 14400,
   "ctest_timeout": 120

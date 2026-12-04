@@ -96,7 +96,13 @@ def main(argv=None) -> int:
                 shutil.rmtree(target)
             shutil.copytree(pdir, target,
                             ignore=shutil.ignore_patterns("mutation.log"))
-            shutil.copy2(pdir / "mutation.log", target / "raw" / "mutation.log")
+            # salida del batch: <P>_<v>/mutation.log; version ya publicada
+            # (se republica junto a otras): ya esta en raw/
+            log = pdir / "mutation.log"
+            if not log.is_file():
+                log = pdir / "raw" / "mutation.log"
+            if log.is_file():
+                shutil.copy2(log, target / "raw" / "mutation.log")
             if args.work:
                 meta = json.loads((target / f"{pdir.name}_meta.json").read_text(encoding="utf-8"))
                 work_dir = meta.get("work_dir") or meta.get("project_dir", "")
@@ -116,6 +122,14 @@ def main(argv=None) -> int:
         if prev is None or r.get("ok") or not prev.get("ok"):
             by_key[key] = r
     reports = [by_key[k] for k in sorted(by_key, key=lambda k: (k[0].lower(), _natural(k[1])))]
+    # el numero de tests es el del meta.json publicado: refleja las
+    # correcciones hechas despues del batch (pmt.fix_raw fusiona tests repetidos)
+    for r in reports:
+        short = r["project"].split("___")[-1]
+        name = f"{short}_{r.get('version', '1')}"
+        meta_path = projects / name / f"{name}_meta.json"
+        if meta_path.is_file():
+            r["tests"] = json.loads(meta_path.read_text(encoding="utf-8")).get("tests", r["tests"])
 
     rc = merge(projects)
     for name in ("pmt_dataset_results.csv", "pmt_dataset_test_map.csv",
