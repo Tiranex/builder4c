@@ -10,8 +10,9 @@ obtenidos con él.
 
 **Total: 29 versiones de 6 proyectos, 107.658 mutantes (69.768 KILLED /
 37.890 SURVIVED) y 16.386 tests, todos con su código enlazado.** Las 29
-versiones pasan la verificación estática y la reejecución
-(`dataset_versions/verification.md`); ninguna es parcial.
+versiones pasan la verificación estática y en la reejecución todos los
+mutantes evaluados reproducen su resultado (`dataset_versions/verification.md`);
+ninguna es parcial.
 
 Operadores: COR 29.365 (10.835 sobre la condición simple de un `if`/`while`
 y 4.852 que sustituyen una condición compuesta entera, `&& → FALSE` y
@@ -64,6 +65,8 @@ en una posterior); los seis proyectos permiten además el escenario
 `Mutantes = Candidatos − No compilan − Fuera de presupuesto` (ver la
 sección 2).
 
+### Versiones
+
 - **Defects4C**: en libyang, cppcheck, fmt y SPIRV-Tools el id de versión es
   el número del bug en la lista de Defects4C (ordenada por fecha) y el commit
   es su `commit_after`, el que arregla el bug. Se eligen bugs espaciados en
@@ -79,32 +82,83 @@ sección 2).
 - **cppcheck** (C++): bugs 16, 20, 24, 28 y 31. Desde el 16 el `testrunner`
   registra cada fixture en CTest y permite ejecutar un caso suelto
   (`testrunner TestX::caso`); antes solo había un test CTest con toda la
-  suite. Se mutan diez ficheros de checks de `lib/` presentes en las cinco
-  versiones.
+  suite.
 - **fmt** (C++): bugs 4, 7, 10, 13 y 14 (del 1 al 3 son anteriores a la
-  separación en `include/fmt/format-inl.h` + `src/format.cc`). Se mutan
-  `format-inl.h`, `src/format.cc` y `src/os.cc` (en el bug 4 aún se llamaba
-  `src/posix.cc` y se omite); no `format.h`/`core.h`, que incluye toda la
-  suite y obligaría a recompilarla entera por mutante.
-- **SPIRV-Tools** (C++): bugs 1, 3, 6, 8 y 11. Se mutan diez pases de
-  `source/opt/` presentes en las cinco versiones, entre ellos los de los bugs
-  de Defects4C (`ccp_pass`, `fold`, `value_number_table`,
-  `upgrade_memory_model`, `register_pressure`). Las dependencias se descargan
+  separación en `include/fmt/format-inl.h` + `src/format.cc` que se muta).
+- **SPIRV-Tools** (C++): bugs 1, 3, 6, 8 y 11. Las dependencias se descargan
   en la revisión fijada por cada commit (`utils/git-sync-deps`).
-- En cada proyecto se mutan **los mismos ficheros** en todas las versiones
-  (`sources` de `pmt_overrides.json`); los que todavía no existen en un commit
-  se omiten en esa versión (aws-c-common v0.9.0 no tiene `source/cbor.c`;
-  Catch2 v3.1.0 y v3.4.0 no tienen `catch_reporter_json.cpp`; fmt bug 4 no
-  tiene `src/os.cc`).
-- **Compilación con GCC 13** de commits antiguos (ajustes de build en
-  `versions.json`/`pmt_overrides.json`, que no tocan el código mutado):
-  Catch2 v3.1.0 con `-include cstdint`; cppcheck 16, 20 y 24 sin el manejador
-  de señales de la CLI (`-DNO_UNIX_SIGNAL_HANDLING`: dimensiona un array con
-  `SIGSTKSZ`, que ya no es constante en glibc ≥ 2.34) y el 16 con
-  `-include limits`; SPIRV-Tools con `-Wno-error=maybe-uninitialized` para el
-  googletest que trae y, en las versiones antiguas, el modo `'rU'` de
-  `utils/update_build_version.py` cambiado a `'r'` (eliminado en
-  Python 3.11).
+
+### Ficheros mutados
+
+Criterios generales, por orden de importancia:
+
+1. **Los mismos ficheros en todas las versiones** de un proyecto (`sources`
+   de `pmt_overrides.json`), para que las versiones sean comparables en el
+   escenario *cross-version*. Un fichero que aún no existe en un commit se
+   omite en esa versión (aws-c-common v0.9.0 no tiene `source/cbor.c`;
+   Catch2 v3.1.0 y v3.4.0 no tienen `catch_reporter_json.cpp`; fmt bug 4 no
+   tiene `src/os.cc`).
+2. **Código de la biblioteca**, no tests, ejemplos ni herramientas, y que
+   el build de los tests compile (el batch lo comprueba con
+   `compile_commands.json`).
+3. **Cubiertos por tests propios**: módulos con tests dedicados (un fichero o
+   fixture de tests por módulo), para que haya mutantes cubiertos y tests que
+   los distingan; los mutantes solo se generan en líneas cubiertas.
+4. **Coste por mutante acotado**: se evitan los ficheros que ejecuta toda la
+   suite o que incluye toda la suite, porque cada mutante obligaría a
+   ejecutar o recompilar casi todos los tests (el núcleo de cppcheck,
+   `format.h`/`core.h` de fmt).
+5. **Relación con los bugs**: si el proyecto está en Defects4C, se incluyen
+   los ficheros de sus bugs cuando cumplen lo anterior.
+6. **Volumen**: los suficientes para miles de mutantes por versión, según lo
+   que cueste cada mutante en el proyecto.
+
+Aplicación en cada proyecto:
+
+- **libyang** (17 ficheros): los plugins de tipos de datos
+  (`src/plugins_types/`: `integer`, `bits`, `union`, `date_and_time`,
+  `binary`, `instanceid`, `ipv4/ipv6_address`, `identityref`, `ipv4_prefix`),
+  cada uno con su test en `tests/utests/types/`; los analizadores e
+  impresores `json.c`, `xml.c` y `path.c`; las tablas hash (`hash_table.c`,
+  `tree_data_hash.c`) y dos extensiones (`nacm`, `yangdata`).
+- **aws-c-common** (15 ficheros): estructuras de datos y codificadores con su
+  propio fichero de tests (`hash_table`, `array_list`, `priority_queue`,
+  `ring_buffer`, `lru_cache`, `linked_hash_table`, `string`, `encoding`,
+  `uri`, `json`, `xml_parser`, `cbor`, `uuid`, `date_time`,
+  `task_scheduler`).
+- **Catch2** (18 ficheros): configuración y línea de comandos, especificación
+  y filtrado de tests, conversión a texto, utilidades de cadenas y texto, y
+  cinco reporters (JUnit, XML, JSON, SonarQube, compacto), todos ejercitados
+  por la suite `SelfTest`.
+- **cppcheck** (13 ficheros): checks de `lib/check*.cpp`, cada uno probado por
+  su propio fixture del `testrunner` (`checkcondition` por `TestCondition`,
+  etc.), así que un mutante solo ejecuta los casos de ese fixture. Diez se
+  eligieron en la primera generación (`checkcondition`, `checkleakautovar`,
+  `checkbool`, `checkstring`, `checksizeof`, `checktype`, `checkassert`,
+  `checkvaarg`, `check64bit`, `checkpostfixoperator`) y se añadieron después
+  los tres checks más grandes que faltaban (`checkother`, `checkclass` y
+  `checkstl`) para que cppcheck sea el proyecto con más mutantes. No se muta
+  el núcleo (`tokenize`, `symboldatabase`, `valueflow`, `astutils`...): genera
+  muchos mutantes, pero lo ejecuta toda la suite.
+- **fmt** (3 ficheros): `format-inl.h`, que solo incluyen `src/format.cc` y
+  algunos tests, `src/format.cc` y `src/os.cc`; no `format.h`/`core.h`, que
+  incluye toda la suite y obligaría a recompilarla entera por mutante.
+- **SPIRV-Tools** (10 ficheros): pases de `source/opt/` presentes en las cinco
+  versiones, entre ellos los de los bugs de Defects4C (`ccp_pass`, `fold`,
+  `value_number_table`, `upgrade_memory_model`, `register_pressure`),
+  probados por los binarios `test_opt`, `test_opt_loops` y `test_reduce`.
+
+### Compilación con GCC 13
+
+Los commits antiguos necesitan ajustes de build (en
+`versions.json`/`pmt_overrides.json`, que no tocan el código mutado):
+Catch2 v3.1.0 con `-include cstdint`; cppcheck 16, 20 y 24 sin el manejador
+de señales de la CLI (`-DNO_UNIX_SIGNAL_HANDLING`: dimensiona un array con
+`SIGSTKSZ`, que ya no es constante en glibc ≥ 2.34) y el 16 con
+`-include limits`; SPIRV-Tools con `-Wno-error=maybe-uninitialized` para el
+googletest que trae y, en las versiones antiguas, el modo `'rU'` de
+`utils/update_build_version.py` cambiado a `'r'` (eliminado en
+Python 3.11).
 
 ## 2. Generación de mutantes
 
@@ -225,7 +279,11 @@ Otros ficheros:
   `mutation.log`. `mutants.log` conserva los `::` de C++ en la localización.
   `from`/`to` no pueden contener `:`, que es el separador de campos: un `::`
   en el texto de una condición COR se escribe `.` (`std.getline( f, line )`),
-  como un paquete Java; `Before` conserva el texto original.
+  como un paquete Java. El cambio se aplica a todo el texto de la condición,
+  también dentro de literales: `Token::Match(variable, "%var% ::|.")` queda
+  en `from` como `Token.Match(variable, "%var% .|.")`. Afecta casi solo a
+  cppcheck (condiciones con `Token::Match`/`Token::simpleMatch`) y solo al
+  raw: `Before`, `After` y `Body` conservan el texto original.
 - `mutant_locations.csv` da la posición exacta de cada mutante; `StartOff` y
   `EndOff` son offsets de **caracteres** del fichero leído como UTF-8, no de
   bytes.
@@ -263,8 +321,12 @@ Otros ficheros:
 6. **Dataset y verificación**: `pmt.build_dataset` construye los CSV y
    `pmt.verify_dataset` los comprueba en cada versión (ver
    `dataset_versions/verification.md`). La reejecución reaplica 20 mutantes
-   KILLED y 20 SURVIVED por versión (1.160 en total) y todos reproducen su
-   resultado.
+   KILLED y 20 SURVIVED por versión (1.160 en total). Se pudieron evaluar
+   1.156 y todos reproducen su resultado. Los 4 restantes son 2 SURVIVED de
+   aws-c-common_4 y 2 de aws-c-common_5: un test que los cubre
+   (`test_scheduler_cancellation_for_pending_scheduled_task`, que depende de
+   tiempos del planificador) ya fallaba sin mutar al reejecutarlo, así que no
+   se pueden evaluar (aviso `replay_test_rojo_sin_mutar`).
 7. **Correcciones posteriores** (`pmt.fix_raw`, sin repetir la mutación,
    anotadas en `post_fixes` del `meta.json`): en fmt 7, 10, 13 y 14 el
    `Method` de 28 a 301 mutantes por versión recibe los argumentos de la
@@ -291,13 +353,20 @@ que agotaron su tope (~21 h). Cada versión tardó entre 0,8 h (fmt 4) y 28 h
 
 ## 5. Limitaciones conocidas
 
-- **SPIRV-Tools, cobertura parcial de la suite**: sus binarios gtest suman
-  entre 53.773 y 57.028 casos por versión y en el tope de 4 h se midió la
-  cobertura de unos 20.100–23.000. Se miden primero los casos cuyo nombre
-  menciona un pase mutado; los no medidos no forman parte de la versión. En
-  SPIRV-Tools la matriz de tests es por tanto una muestra de la suite (1.345
-  a 1.491 tests que cubren los pases mutados), y un mutante SURVIVED podría
-  morir con un caso no medido.
+- **SPIRV-Tools, cobertura medida solo en parte de la suite, sin efecto en
+  el dataset**: sus binarios gtest suman entre 53.773 y 57.028 casos por
+  versión y en el tope de 4 h se midió la cobertura de unos 20.100–23.000.
+  La medición recorre primero los casos cuyo nombre menciona un pase mutado
+  y después el resto en el orden de CTest, y en las cinco versiones el tope
+  llegó en `test_val_capability`: todo lo no medido es del validador
+  (`test_val_*`), que no ejecuta el optimizador (ninguno de los ~14.900 casos
+  del validador que sí se midieron cubre el código mutado). Se comprobó
+  además, listando los casos con `--gtest_list_tests` en cada versión, que
+  los binarios del optimizador están medidos al 100 %: `test_opt` (2.124 a
+  2.406 casos según la versión), `test_opt_loops` (178–191), `test_reduce`
+  (72–82), `test_dominator_analysis` (20–21) y el test de línea de comandos
+  de `spirv-opt`. Por tanto ningún caso no medido podría cubrir ni matar un
+  mutante.
 - **Sin tipos**: los operadores son textuales; un mutante que no compila se
   descarta, pero algunos mutantes válidos pueden ser equivalentes o
   semánticamente extraños (p. ej. `POS → NEG` sobre un `unsigned`).

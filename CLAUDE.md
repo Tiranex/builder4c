@@ -260,7 +260,7 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       compilen con los mismos ficheros, idealmente en Defects4C).
 - [x] **Dataset v3 (2026-12-03)**: 29 versiones de 6 proyectos, **107.658
       mutantes** (69.768 KILLED / 37.890 SURVIVED), 16.386 tests todos con
-      código; las 29 `verify_dataset` OK (replay 20 → 1.160 reejecuciones) y
+      código; las 29 `verify_dataset` OK (replay 20: 1.156 de 1.160 evaluables, todos reproducen; 4 con un test dependiente de tiempos rojo sin mutar) y
       ninguna parcial. Proyectos nuevos de Defects4C: cppcheck (16, 20, 24,
       28, 31; expansión `testrunner TestX::caso`), fmt (4, 7, 10, 13, 14) y
       SPIRV-Tools (1, 3, 6, 8, 11). GCC 13: cppcheck 16/20/24 con
