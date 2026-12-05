@@ -1,0 +1,40 @@
+{
+  "_comment": "Versiones para el escenario cross-version: releases separadas en el tiempo y dos commits de master; id correlativo por fecha. La 2.1.8 (2017) no enlaza con glibc >= 2.36 (usa arc4random_addrandom), asi que la primera es la 2.1.10.",
+  "versions": [
+    {
+      "id": "1",
+      "commit": "64a25bcdf54a3fc8001e76ea51e0506320567e17",
+      "date": "2019-05-26",
+      "label": "release-2.1.10-stable",
+      "source": "release"
+    },
+    {
+      "id": "2",
+      "commit": "5df3037d10556bfcb675bc73e516978b75fc7bc7",
+      "date": "2020-07-05",
+      "label": "release-2.1.12-stable",
+      "source": "release"
+    },
+    {
+      "id": "3",
+      "commit": "fe9dc8f614db0520027e8e2adb95769193d4f0a3",
+      "date": "2023-05-21",
+      "label": "release-2.2.1-alpha",
+      "source": "release"
+    },
+    {
+      "id": "4",
+      "commit": "112421c8fa4840acd73502f2ab6a674fc025de37",
+      "date": "2025-02-03",
+      "label": "master del 2025-02-03",
+      "source": "commit"
+    },
+    {
+      "id": "5",
+      "commit": "d82464a277d0f42703702c4dfd9af6af38595a83",
+      "date": "2026-08-29",
+      "label": "master del 2026-08-29",
+      "source": "commit"
+    }
+  ]
+}

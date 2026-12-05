@@ -465,7 +465,8 @@ def load_mutation_config(repo: Path) -> dict:
 
 
 def build_command(cfg: dict, ctest_tests: Dict[str, List[str]], ctest_wd: Dict[str, str],
-                  test_id: str, expanded: bool, limit_s: int = 0) -> str:
+                  test_id: str, expanded: bool, limit_s: int = 0,
+                  ctest_env: Optional[Dict[str, List[str]]] = None) -> str:
     """Comando equivalente al del runner (reimplementado para verificar),
     con el mismo limite de tiempo por test que uso la mutacion."""
     mode = (cfg.get("test_expansion") or "").lower()
@@ -483,6 +484,16 @@ def build_command(cfg: dict, ctest_tests: Dict[str, List[str]], ctest_wd: Dict[s
         limit = limit_s or max(1, int(cfg.get("timeout_s", 35)) - 2)
         return (f"cd {shlex.quote(wd)} && exec timeout -k 5 {limit} "
                 f"{shlex.quote(exe)} {shlex.quote(base + '::' + sub)}")
+    if sub and mode in ("nuts", "tinytest"):
+        # acutest (nng): binario "nombre del caso"; tinytest (libevent):
+        # regress grupo/caso, con el ENVIRONMENT del test ctest (backend)
+        exe = ctest_tests[base][0]
+        wd = ctest_wd.get(base) or str(Path(exe).parent)
+        limit = limit_s or max(1, int(cfg.get("timeout_s", 35)) - 2)
+        envs = (ctest_env or {}).get(base) or []
+        env_cmd = ("env " + " ".join(shlex.quote(e) for e in envs) + " ") if envs else ""
+        return (f"cd {shlex.quote(wd)} && exec {env_cmd}timeout -k 5 {limit} "
+                f"{shlex.quote(exe)} {shlex.quote(sub)}")
     target = shlex.quote(f"^{re.escape(base)}$")
     env = ""
     if sub and mode == "gtest":
@@ -524,10 +535,15 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
         if (raw / "ctest_tests.json").is_file() else {"tests": []}
     ctest_cmd = {t["name"]: t.get("command") or [] for t in ctest_json.get("tests", [])}
     ctest_wd = {}
+    ctest_env: Dict[str, List[str]] = {}
     for t in ctest_json.get("tests", []):
         for prop in t.get("properties", []) or []:
             if prop.get("name") == "WORKING_DIRECTORY":
                 ctest_wd[t["name"]] = prop.get("value", "")
+            elif prop.get("name") == "ENVIRONMENT":
+                val = prop.get("value", [])
+                ctest_env[t["name"]] = [str(v) for v in (val if isinstance(val, list)
+                                                         else str(val).split(";")) if "=" in str(v)]
     tmap = data["tmap"]
     ids = {no: raw_id(name) for no, name in tmap.items()}
     locations: Dict[int, Tuple[int, int]] = {}
@@ -548,7 +564,7 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
     def cmd_for(no: int) -> str:
         tid = ids[no]
         return build_command(cfg, ctest_cmd, ctest_wd, tid, is_expanded(tid),
-                             limits.get(no, 0))
+                             limits.get(no, 0), ctest_env)
 
     timeout = int(cfg.get("timeout_s", 35))
     build_cmd = cfg["build_cmd"]

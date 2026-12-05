@@ -47,7 +47,7 @@ import shlex
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
@@ -119,6 +119,9 @@ class CtestTest:
     working_dir: str = ""
     def_file: str = ""      # fichero y linea del add_test() (backtrace de ctest)
     def_line: int = 0
+    # propiedad ENVIRONMENT del test (libevent fija con ella el backend:
+    # EVENT_NOSELECT=1...); se aplica al ejecutar un sub-test sin ctest
+    env: List[str] = field(default_factory=list)
 
     @property
     def exe(self) -> str:
@@ -143,9 +146,14 @@ def parse_ctest_json(text: str) -> Dict[str, CtestTest]:
     files = graph.get("files") or []
     for t in data.get("tests", []):
         wd = ""
+        env: List[str] = []
         for prop in t.get("properties", []) or []:
             if prop.get("name") == "WORKING_DIRECTORY":
                 wd = str(prop.get("value", ""))
+            elif prop.get("name") == "ENVIRONMENT":
+                val = prop.get("value", [])
+                env = [str(v) for v in (val if isinstance(val, list) else str(val).split(";"))
+                       if "=" in str(v)]
         def_file, def_line = "", 0
         bt = t.get("backtrace")
         if isinstance(bt, int) and 0 <= bt < len(nodes):
@@ -156,7 +164,7 @@ def parse_ctest_json(text: str) -> Dict[str, CtestTest]:
         out[t["name"]] = CtestTest(name=t["name"],
                                    command=list(t.get("command") or []),
                                    working_dir=wd, def_file=def_file,
-                                   def_line=def_line)
+                                   def_line=def_line, env=env)
     return out
 
 
@@ -651,9 +659,10 @@ def direct_command(ctest: CtestTest, sub: str, mode: str, timeout_s: int,
     elif mode == "cppcheck":
         spec = f"{ctest.name}::{sub}"     # testrunner TestX::caso
     else:
-        spec = sub
+        spec = sub                        # nuts: "nombre"; tinytest: grupo/caso
     limit = max(1, int(timeout_s) - 2)
-    return (f"cd {shlex.quote(cwd)} && exec timeout -k 5 {limit} "
+    env = ("env " + " ".join(shlex.quote(e) for e in ctest.env) + " ") if ctest.env else ""
+    return (f"cd {shlex.quote(cwd)} && exec {env}timeout -k 5 {limit} "
             f"{shlex.quote(exe)} {shlex.quote(spec)}")
 
 
@@ -829,6 +838,211 @@ def list_cppcheck_tests(repo_dir: Path, fixture: str,
     return list(cache.get(fixture, []))
 
 
+# nng: casos acutest/NUTS de un binario (`<exe> --list`); cada uno se ejecuta
+# con `<exe> "<nombre>"` (acutest selecciona primero el nombre exacto)
+_NUTS_ENTRY_RE = re.compile(r'\{\s*"([^"]+)"\s*,\s*(\w+)\s*\}')
+
+
+def parse_acutest_listing(text: str) -> List[str]:
+    """Nombres de `<exe> --list` de acutest: 'Unit tests:' y una linea
+    sangrada por caso."""
+    names: List[str] = []
+    on = False
+    for raw in text.splitlines():
+        if raw.strip() == "Unit tests:":
+            on = True
+            continue
+        if on:
+            if raw.startswith("  ") and raw.strip():
+                names.append(raw.strip())
+            elif raw.strip():
+                break
+    return names
+
+
+def list_nuts_tests(ct: CtestTest, index: "TestIndex", timeout: int = 60
+                    ) -> List[Tuple[str, str, int, str]]:
+    """[(nombre, fichero, linea de la funcion, funcion)] de un binario
+    acutest. Solo se lista si el fichero del binario tiene la tabla de casos
+    (`{ "nombre", fn }`): los tests convey antiguos de nng no aceptan
+    --list y se ejecutan enteros."""
+    files = [f for f in index.files_for_stem(ct.exe_stem) if f in index.subtests]
+    if not files:
+        return []
+    try:
+        r = subprocess.run([ct.exe, "--list"], cwd=ct.working_dir or None,
+                           capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    fn_by_name: Dict[str, Tuple[str, str]] = {}
+    for rel in files:
+        for m in _NUTS_ENTRY_RE.finditer(index.text(rel)):
+            fn_by_name.setdefault(m.group(1), (rel, m.group(2)))
+    out = []
+    for name in parse_acutest_listing(r.stdout):
+        rel, fn = fn_by_name.get(name, (files[0], ""))
+        out.append((name, rel, index.function_line(rel, fn) if fn else 0, fn))
+    return out
+
+
+# libevent: casos tinytest de `regress` (`regress --list-tests`); cada uno se
+# ejecuta con `regress grupo/caso`. Las tablas `struct testcase_t x[] = {...}`
+# se escriben con macros anidadas (HTTP(x) -> { "x", http_x_test, ... }), asi
+# que se leen preprocesadas con los flags de compile_commands.json.
+
+def parse_tinytest_listing(text: str) -> List[str]:
+    names: List[str] = []
+    on = False
+    for raw in text.splitlines():
+        if raw.strip().startswith("Known tests are"):
+            on = True
+            continue
+        if on and raw.startswith("  ") and raw.strip():
+            tok = raw.split()[0]
+            if "/" in tok:
+                names.append(tok)
+    return names
+
+
+def _split_top_level(text: str) -> List[str]:
+    """Separa por comas que no estan dentro de (), {} o []."""
+    parts, depth, cur = [], 0, []
+    for ch in text:
+        if ch in "({[":
+            depth += 1
+        elif ch in ")}]":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    parts.append("".join(cur))
+    return parts
+
+
+def parse_tinytest_tables(pre_text: str) -> Dict[str, Dict[str, str]]:
+    """{array: {caso: funcion}} de un fuente ya preprocesado. Una entrada es
+    `{ "caso", fn, flags, setup, data }`; en los casos legacy fn es
+    `run_legacy_test_fn` y la funcion real va en data."""
+    arrays: Dict[str, Dict[str, str]] = {}
+    for m in re.finditer(r"struct\s+testcase_t\s+(\w+)\s*\[\s*\]\s*=\s*\{", pre_text):
+        i, depth = m.end(), 1
+        start = i
+        while i < len(pre_text) and depth:
+            if pre_text[i] == "{":
+                depth += 1
+            elif pre_text[i] == "}":
+                depth -= 1
+            i += 1
+        body = pre_text[start:i - 1]
+        cases: Dict[str, str] = {}
+        for entry in _split_top_level(body):
+            entry = entry.strip()
+            if not (entry.startswith("{") and entry.endswith("}")):
+                continue
+            fields = [f.strip() for f in _split_top_level(entry[1:-1])]
+            if len(fields) < 2 or not fields[0].startswith('"'):
+                continue
+            # literales contiguos ("add_file" "_sendfile") forman un solo nombre
+            name, fn = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', fields[0])), fields[1]
+            if "legacy" in fn and len(fields) >= 5:
+                fn = re.sub(r"\(\s*void\s*\*\s*\)|&|\s", "", fields[4])
+            if re.fullmatch(r"\w+", fn):
+                cases[name] = fn
+        arrays[m.group(1)] = cases
+    return arrays
+
+
+_TINYTEST_GROUP_RE = re.compile(r'\{\s*"([^"]+/)"\s*,\s*(\w+)\s*\}')
+
+
+def _find_compile_commands(start: Path) -> Optional[Path]:
+    p = start
+    for _ in range(8):
+        if (p / "compile_commands.json").is_file():
+            return p / "compile_commands.json"
+        if p.parent == p:
+            break
+        p = p.parent
+    return None
+
+
+def _preprocess(entry: dict, timeout: int) -> str:
+    args = shlex.split(entry["command"]) if "command" in entry else list(entry["arguments"])
+    out, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+            continue
+        if a == "-o":
+            skip = True
+            continue
+        if a == "-c":
+            continue
+        out.append(a)
+    try:
+        r = subprocess.run(out + ["-E", "-P"], cwd=entry.get("directory") or None,
+                           capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return r.stdout if r.returncode == 0 else ""
+
+
+def list_tinytest_tests(ct: CtestTest, index: "TestIndex", timeout: int = 120
+                        ) -> List[Tuple[str, str, int, str]]:
+    """[(grupo/caso, fichero, linea de la funcion, funcion)] de un binario
+    tinytest (regress de libevent)."""
+    env = dict(os.environ)
+    for e in ct.env:
+        key, _, value = e.partition("=")
+        env[key] = value
+    try:
+        r = subprocess.run([ct.exe, "--list-tests"], cwd=ct.working_dir or None,
+                           capture_output=True, text=True, timeout=timeout, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    names = parse_tinytest_listing(r.stdout)
+    if not names:
+        return []
+    cc_path = _find_compile_commands(Path(ct.exe).resolve().parent)
+    entries = json.loads(cc_path.read_text(encoding="utf-8")) if cc_path else []
+    repo = index.repo_dir.resolve()
+    groups: Dict[str, str] = {}               # "http/" -> http_testcases
+    tables: Dict[str, Tuple[str, Dict[str, str]]] = {}   # array -> (fichero, casos)
+    for e in entries:
+        src = Path(e["file"])
+        if not src.is_absolute():
+            src = Path(e.get("directory", "")) / src
+        try:
+            rel = src.resolve().relative_to(repo).as_posix()
+        except ValueError:
+            continue
+        raw = index.text(rel)
+        if "testgroup_t" in raw:
+            for m in _TINYTEST_GROUP_RE.finditer(raw):
+                groups.setdefault(m.group(1), m.group(2))
+        if re.search(r"struct\s+testcase_t\s+\w+\s*\[\s*\]\s*=", raw):
+            for arr, cases in parse_tinytest_tables(_preprocess(e, timeout)).items():
+                tables.setdefault(arr, (rel, cases))
+    out = []
+    for name in names:
+        prefix = max((g for g in groups if name.startswith(g)), key=len, default="")
+        rel, fn = "", ""
+        if prefix and groups[prefix] in tables:
+            rel, cases = tables[groups[prefix]]
+            fn = cases.get(name[len(prefix):], "")
+        line = 0
+        if fn:
+            line = index.function_line(rel, fn)
+            if not line:
+                found = index.find_definition(fn, near=rel)
+                if found:
+                    rel, line = found
+        out.append((name, rel, line, fn))
+    return out
+
+
 def expand_tests(test_ids: List[str], mode: str, ctest_tests: Dict[str, CtestTest],
                  index: TestIndex, timeout: int = 60,
                  only: Optional["re.Pattern"] = None) -> List[str]:
@@ -855,6 +1069,12 @@ def expand_tests(test_ids: List[str], mode: str, ctest_tests: Dict[str, CtestTes
         if mode == "gtest" and ct and ct.exe and \
                 not any(a.startswith("--gtest_filter") for a in ct.command):
             subs = list_gtest_tests(ct.exe, ct.working_dir, timeout)
+        elif mode in ("nuts", "tinytest") and ct and ct.exe:
+            lister = list_nuts_tests if mode == "nuts" else list_tinytest_tests
+            for name, rel, line, fn in lister(ct, index, max(timeout, 60)):
+                subs.append(name)
+                if fn and line:   # sin funcion localizada: enlace normal
+                    index.listed[f"{tid}{SUBTEST_SEP}{name}"] = (rel, line, fn)
         elif mode == "cmocka":
             subs = list_cmocka_tests(index, ct, tid)
         elif mode == "catch2" and ct and ct.exe:

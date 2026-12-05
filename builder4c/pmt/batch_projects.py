@@ -342,7 +342,8 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
                     budget_s: int = 0,
                     max_mutants: int = MAX_MUTANTS,
                     smoke: bool = False,
-                    version: Optional[dict] = None) -> ProjectResult:
+                    version: Optional[dict] = None,
+                    probe_mutants: int = 0) -> ProjectResult:
     """Procesa un proyecto en una version. `version` es una entrada de
     versions.json; con None se usa el commit de project.json como version 1."""
     t0 = time.time()
@@ -387,7 +388,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     #   sources (lista explicita), max_sources, max_tests (0 = todos los que
     #   cubren), max_mutants, mutant_budget_s, mutation_deadline_s,
     #   coverage_max_tests, coverage_deadline_s, test_expansion
-    #   ("gtest"|"cmocka"|"catch2"|"cppcheck"), expand_tests (regex: que tests ctest se
+    #   ("gtest"|"cmocka"|"catch2"|"cppcheck"|"nuts"|"tinytest"), expand_tests (regex: que tests ctest se
     #   expanden), exclude_tests (regex sobre nombres ctest)
     max_tests = int(overrides.get("max_tests", MAX_TESTS))
     max_mutants = int(overrides.get("max_mutants", max_mutants))
@@ -405,6 +406,13 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
         cov_max_tests = min(cov_max_tests, 40) if cov_max_tests else 40
         mutation_deadline = min(mutation_deadline, 900)
         progress.log("  modo --smoke: 10 tests, 5 mutantes, 40 tests de cobertura")
+    if probe_mutants:
+        # sondeo antes de una ejecucion completa: tests y cobertura completos
+        # (candidatos reales en lineas cubiertas) y una muestra uniforme de
+        # mutantes para medir el tiempo por mutante y los que no compilan
+        max_mutants = probe_mutants
+        mutation_deadline = min(mutation_deadline, 3600)
+        progress.log(f"  modo --probe-mutants: cobertura completa, {probe_mutants} mutantes")
 
     def flag_args(c_base: str = "", cxx_base: str = "") -> List[str]:
         out = []
@@ -730,6 +738,10 @@ def main(argv=None) -> int:
     parser.add_argument("--smoke", action="store_true",
                         help="prueba de humo: recorre todo el pipeline con "
                              "10 tests, 5 mutantes y 40 tests de cobertura")
+    parser.add_argument("--probe-mutants", type=int, default=0, metavar="N",
+                        help="sondeo: tests y cobertura completos, pero solo N "
+                             "mutantes muestreados (tiempo por mutante, cobertura "
+                             "real de los ficheros); prioridad sobre pmt_overrides")
     parser.add_argument("--version", action="append", default=[], dest="versions",
                         metavar="ID",
                         help="procesar esta version de versions.json (repetible)")
@@ -781,7 +793,8 @@ def main(argv=None) -> int:
                                      pmt_cwd, progress,
                                      budget_s=args.project_budget,
                                      max_mutants=args.max_mutants,
-                                     smoke=args.smoke, version=version)
+                                     smoke=args.smoke, version=version,
+                                     probe_mutants=args.probe_mutants)
         except Exception as exc:  # noqa: BLE001 - el batch debe continuar
             result = ProjectResult(project=name,
                                    version=version["id"] if version else "1",

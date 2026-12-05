@@ -1,0 +1,40 @@
+{
+  "_comment": "Tests: cada test ctest es un binario; los NUTS (acutest) se expanden en sus casos (test_expansion=nuts: `<exe> --list`, cada caso con `<exe> \"<nombre>\"`, enlace a la funcion de la tabla { \"nombre\", fn }); los tests convey antiguos se ejecutan enteros. Se mutan los protocolos SP (src/sp/protocol/, cada uno con su test) y utilidades con test propio (url, message, idhash, base64, sha1), presentes en las cinco versiones. No se muta el nucleo (socket, aio, msgqueue, dialer...), que ejecuta toda la suite, ni las plataformas, herramientas, transportes o TLS.",
+  "cmake_flags": [
+    "-DNNG_TESTS=ON",
+    "-DNNG_ENABLE_TLS=OFF"
+  ],
+  "sources": [
+    "src/sp/protocol/reqrep0/req.c",
+    "src/sp/protocol/reqrep0/rep.c",
+    "src/sp/protocol/reqrep0/xreq.c",
+    "src/sp/protocol/reqrep0/xrep.c",
+    "src/sp/protocol/pubsub0/pub.c",
+    "src/sp/protocol/pubsub0/sub.c",
+    "src/sp/protocol/pubsub0/xsub.c",
+    "src/sp/protocol/pair0/pair.c",
+    "src/sp/protocol/pair1/pair.c",
+    "src/sp/protocol/pair1/pair1_poly.c",
+    "src/sp/protocol/bus0/bus.c",
+    "src/sp/protocol/pipeline0/push.c",
+    "src/sp/protocol/pipeline0/pull.c",
+    "src/sp/protocol/survey0/survey.c",
+    "src/sp/protocol/survey0/respond.c",
+    "src/sp/protocol/survey0/xsurvey.c",
+    "src/sp/protocol/survey0/xrespond.c",
+    "src/core/url.c",
+    "src/core/message.c",
+    "src/core/idhash.c",
+    "src/supplemental/base64/base64.c",
+    "src/supplemental/sha1/sha1.c"
+  ],
+  "test_expansion": "nuts",
+  "max_tests": 0,
+  "max_mutants": 0,
+  "test_workers": 4,
+  "mutant_budget_s": 600,
+  "mutation_deadline_s": 172800,
+  "coverage_max_tests": 0,
+  "coverage_deadline_s": 14400,
+  "ctest_timeout": 60
+}

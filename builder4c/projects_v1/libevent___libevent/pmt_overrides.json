@@ -1,0 +1,30 @@
+{
+  "_comment": "Tests: cada test ctest se registra una vez por backend de eventos (EPOLL, POLL, SELECT, changelist...). Se usa un solo backend, timerfd_EPOLL (el resto se excluye), y el binario regress (tinytest), que ejecuta toda la suite, se expande en sus casos (test_expansion=tinytest: `regress --list-tests`, cada caso con `regress grupo/caso` y el ENVIRONMENT del test ctest; enlace a la funcion leyendo las tablas testcase_t preprocesadas). Se mutan modulos con su grupo de tests (http, dns, rpc, evtag, listener, bufferevent ratelim/filter/pair), presentes en las cinco versiones. No se muta el nucleo (event.c, buffer.c, evutil.c, backends), que ejecuta toda la suite.",
+  "cmake_flags": [
+    "-DEVENT__DISABLE_OPENSSL=ON",
+    "-DEVENT__DISABLE_MBEDTLS=ON",
+    "-DEVENT__DISABLE_BENCHMARK=ON",
+    "-DEVENT__DISABLE_SAMPLES=ON"
+  ],
+  "sources": [
+    "http.c",
+    "evdns.c",
+    "evrpc.c",
+    "event_tagging.c",
+    "listener.c",
+    "bufferevent_ratelim.c",
+    "bufferevent_filter.c",
+    "bufferevent_pair.c"
+  ],
+  "test_expansion": "tinytest",
+  "expand_tests": "^regress__timerfd_EPOLL$",
+  "exclude_tests": "__(?!timerfd_EPOLL$)(changelist_EPOLL|timerfd_changelist_EPOLL|signalfd_EPOLL|signalfd_POLL|signalfd_SELECT|EPOLL|POLL|SELECT)(_debug)?$|__timerfd_EPOLL_debug$",
+  "max_tests": 0,
+  "max_mutants": 0,
+  "test_workers": 4,
+  "mutant_budget_s": 600,
+  "mutation_deadline_s": 172800,
+  "coverage_max_tests": 0,
+  "coverage_deadline_s": 14400,
+  "ctest_timeout": 60
+}

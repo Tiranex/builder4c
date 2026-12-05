@@ -1,0 +1,40 @@
+{
+  "_comment": "Versiones para el escenario cross-version: releases separadas en el tiempo de la serie 1.x (la 2.0 cambia la API), id correlativo por fecha.",
+  "versions": [
+    {
+      "id": "1",
+      "commit": "d020adda8f0348d094790618703b8341a26007a3",
+      "date": "2021-02-07",
+      "label": "v1.4.0",
+      "source": "release"
+    },
+    {
+      "id": "2",
+      "commit": "a6de76c0b1e08ceba5c3e47dd1107f1a09490b0d",
+      "date": "2023-11-26",
+      "label": "v1.6.0",
+      "source": "release"
+    },
+    {
+      "id": "3",
+      "commit": "29b73962b939a6fbbf6ea8d5d7680bb06d0eeb99",
+      "date": "2024-04-21",
+      "label": "v1.8.0",
+      "source": "release"
+    },
+    {
+      "id": "4",
+      "commit": "82b891248a2a88b72b8485219d76ba88cfe48528",
+      "date": "2025-01-04",
+      "label": "v1.10.0",
+      "source": "release"
+    },
+    {
+      "id": "5",
+      "commit": "d504cf08ae8c87885d3dc07214b47a6b9a95c4bc",
+      "date": "2026-08-30",
+      "label": "v1.12.4",
+      "source": "release"
+    }
+  ]
+}
