@@ -1,5 +1,5 @@
 {
-  "_comment": "Tests: cada test ctest es un binario; los NUTS (acutest) se expanden en sus casos (test_expansion=nuts: `<exe> --list`, cada caso con `<exe> \"<nombre>\"`, enlace a la funcion de la tabla { \"nombre\", fn }); los tests convey antiguos se ejecutan enteros. Se mutan los protocolos SP (src/sp/protocol/, cada uno con su test) y utilidades con test propio (url, message, idhash, base64, sha1), presentes en las cinco versiones. No se muta el nucleo (socket, aio, msgqueue, dialer...), que ejecuta toda la suite, ni las plataformas, herramientas, transportes o TLS.",
+  "_comment": "Tests: cada test ctest es un binario; los NUTS (acutest) se expanden en sus casos (test_expansion=nuts: `<exe> --list`, cada caso con `<exe> \"<nombre>\"`, enlace a la funcion de la tabla { \"nombre\", fn }); los tests convey antiguos se ejecutan enteros. Se mutan los protocolos SP (src/sp/protocol/, cada uno con su test) y utilidades con test propio (url, message, idhash, base64, sha1), presentes en las cinco versiones. No se muta el nucleo (socket, aio, msgqueue, dialer...), que ejecuta toda la suite, ni las plataformas, herramientas, transportes o TLS. Se excluyen las pruebas de estres de duracion fija (nng.reqstress y nng.multistress, 30 s; nng.nonblock, 15 s): generan carga aleatoria durante un tiempo fijo, no son tests unitarios y, como cubren casi todos los protocolos, triplicaban el coste por mutante.",
   "cmake_flags": [
     "-DNNG_TESTS=ON",
     "-DNNG_ENABLE_TLS=OFF"
@@ -29,6 +29,7 @@
     "src/supplemental/sha1/sha1.c"
   ],
   "test_expansion": "nuts",
+  "exclude_tests": "^nng\\.(reqstress|multistress|nonblock)$",
   "max_tests": 0,
   "max_mutants": 0,
   "test_workers": 4,
