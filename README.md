@@ -4,7 +4,7 @@ Este repositorio contiene:
 
 - **`dataset_versions/`** (generado, excluido de git) — el dataset de
   mutantes de 29 versiones de seis proyectos C/C++ reales (libyang,
-  aws-c-common, Catch2, cppcheck, fmt y SPIRV-Tools; 107.658 mutantes;
+  aws-c-common, Catch2, cppcheck, fmt y SPIRV-Tools; 153.844 mutantes;
   escenarios cross-project y cross-version), documentado en
   [`DATASET.md`](DATASET.md), con exactamente el mismo esquema (19 columnas) que los datasets PMT generados en
   Java con la herramienta [Major](https://mutation-testing.org/), más su
@@ -81,14 +81,15 @@ Límites efectivos (`projects_v1/<p>/pmt_overrides.json`): todos los
 mutantes candidatos en líneas cubiertas, sin muestreo (`max_mutants: 0`);
 600 s por mutante para ejecutar todos sus tests (`mutant_budget_s`); tope de
 la fase de mutación de cada versión (`mutation_deadline_s`) de 12 h en
-aws-c-common y Catch2, 24 h en libyang, cppcheck y fmt y 48 h en
-SPIRV-Tools (si se alcanza, la versión queda marcada como parcial y la
+aws-c-common y Catch2, 24 h en libyang y fmt, 48 h en SPIRV-Tools y 72 h
+en cppcheck (si se alcanza, la versión queda marcada como parcial y la
 verificación falla); 4 h para medir la cobertura; timeout por test
 `max(3 s, 10 × t + 2 s)` con `t` lo que tarda sin mutar (máximo 60 s, 120 s
 en cppcheck y SPIRV-Tools); 4 tests en paralelo por mutante. En un servidor
-de 64 hilos, las 29 versiones tardaron ~29 h de reloj en 22 tandas más
-~21 h para relanzar las cuatro que agotaron un tope anterior (296 h de
-cómputo; detalle en `dataset_versions/report.md` y en `DATASET.md`).
+de 64 hilos, las 29 versiones tardaron ~29 h de reloj en 22 tandas, más
+~21 h para relanzar las cuatro que agotaron un tope anterior y ~33 h para
+regenerar cppcheck con 13 ficheros (373 h de cómputo; detalle en
+`dataset_versions/report.md` y en `DATASET.md`).
 
 También se puede usar Docker (`builder4c/docker/run_batch.sh --only <p>
 --all-versions`, ver [`builder4c/GUIA_UBUNTU.md`](builder4c/GUIA_UBUNTU.md)

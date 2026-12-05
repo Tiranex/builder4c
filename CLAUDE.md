@@ -280,6 +280,22 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       `publish_dataset` → `dataset_v3/` (scripts de un solo uso fuera del
       repo: `finalize3.py`, `apply_fixes.sh`, `relink.sh`). Documentación en
       `DATASET.md` (incluye cambios respecto a la generación anterior).
+- [x] **Tercera revisión y dataset v4 (2026-12-05)**: cppcheck regenerado con
+      13 ficheros (los 10 de antes + `checkother`, `checkclass`, `checkstl`;
+      el núcleo `tokenize`/`valueflow`/... se descarta porque lo ejecuta toda
+      la suite), tope 72 h, código 52e3dcd, 5 tandas ~33 h: **73.533
+      mutantes** (13.180–16.416 por versión), las 5 verify OK y replay 20/20.
+      **Total: 153.844 mutantes** (99.698 KILLED / 54.146 SURVIVED), 19.623
+      tests. SPIRV-Tools comprobado con `--gtest_list_tests`: `test_opt`,
+      `test_opt_loops`, `test_reduce` y `test_dominator_analysis` medidos al
+      100 % en las 5 versiones; lo no medido es solo del validador.
+      `DATASET.md` con sección de criterios de selección de ficheros,
+      reejecución 1.156/1.160 (4 SURVIVED de aws-c-common 4/5 no evaluables:
+      test dependiente de tiempos rojo sin mutar) y `from` de COR en
+      literales. `publish_dataset` toma los tests del `meta.json` (report.md
+      de SPIRV 6/8/11) y republica versiones ya publicadas; el dataset v4 se
+      montó en local (24 versiones de v3 + 5 de cppcheck). El anterior queda
+      en `dataset_versions_2026-12-03.zip`.
 
 ## Resultados de la demo (Demo_1)
 

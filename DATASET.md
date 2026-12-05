@@ -8,16 +8,16 @@ columnas, y `_test_map.csv`). Recoge las decisiones tomadas para generarlo y
 todas las diferencias con el dataset Java, para poder interpretar resultados
 obtenidos con él.
 
-**Total: 29 versiones de 6 proyectos, 107.658 mutantes (69.768 KILLED /
-37.890 SURVIVED) y 16.386 tests, todos con su código enlazado.** Las 29
+**Total: 29 versiones de 6 proyectos, 153.844 mutantes (99.698 KILLED /
+54.146 SURVIVED) y 19.623 tests, todos con su código enlazado.** Las 29
 versiones pasan la verificación estática y en la reejecución todos los
 mutantes evaluados reproducen su resultado (`dataset_versions/verification.md`);
 ninguna es parcial.
 
-Operadores: COR 29.365 (10.835 sobre la condición simple de un `if`/`while`
-y 4.852 que sustituyen una condición compuesta entera, `&& → FALSE` y
-`|| → TRUE`), ROR 28.743, LVR 21.342, STD 17.266, AOR 10.942. Tipos de
-muerte: FAIL 54.017, EXC 13.683, TIME 2.068.
+Operadores: COR 52.966 (18.195 sobre la condición simple de un `if`/`while`
+y 9.276 que sustituyen una condición compuesta entera, `&& → FALSE` y
+`|| → TRUE`), ROR 40.153, LVR 28.073, STD 21.314, AOR 11.338. Tipos de
+muerte: FAIL 80.111, EXC 17.066, TIME 2.521.
 
 ## 1. Versiones y commits
 
@@ -44,11 +44,11 @@ en una posterior); los seis proyectos permiten además el escenario
 | catchorg/Catch2 (C++) | `Catch2_3` | v3.7.0 | 2024-08-14 | `31588bb4f56b` | 18 | 2.795 | 710 | 1 | 2.084 | 1.263 | 821 | 537 |
 | catchorg/Catch2 (C++) | `Catch2_4` | v3.10.0 | 2025-08-25 | `25319fd3047c` | 18 | 2.825 | 710 | 0 | 2.115 | 1.283 | 832 | 550 |
 | catchorg/Catch2 (C++) | `Catch2_5` | `devel` del 2026-09-14 | 2026-09-14 | `02f8b5593a15` | 18 | 3.091 | 757 | 8 | 2.326 | 1.419 | 907 | 597 |
-| danmar/cppcheck (C++) | `cppcheck_16` | Defects4C bug 16 | 2019-12-11 | `6f2879a59b2c` | 10 | 7.846 | 2.672 | 0 | 5.174 | 3.425 | 1.749 | 327 |
-| danmar/cppcheck (C++) | `cppcheck_20` | Defects4C bug 20 | 2020-12-27 | `f1169bf2b43f` | 10 | 8.046 | 2.783 | 0 | 5.263 | 3.489 | 1.774 | 335 |
-| danmar/cppcheck (C++) | `cppcheck_24` | Defects4C bug 24 | 2021-07-30 | `6a81b4c17c87` | 10 | 8.326 | 2.903 | 0 | 5.423 | 3.577 | 1.846 | 348 |
-| danmar/cppcheck (C++) | `cppcheck_28` | Defects4C bug 28 | 2022-04-05 | `c4dcfef38564` | 10 | 8.451 | 2.905 | 0 | 5.546 | 3.633 | 1.913 | 364 |
-| danmar/cppcheck (C++) | `cppcheck_31` | Defects4C bug 31 | 2022-11-10 | `caa6ff7c2a6e` | 10 | 8.910 | 2.969 | 0 | 5.941 | 3.969 | 1.972 | 386 |
+| danmar/cppcheck (C++) | `cppcheck_16` | Defects4C bug 16 | 2019-12-11 | `6f2879a59b2c` | 13 | 20.508 | 7.328 | 0 | 13.180 | 8.692 | 4.488 | 929 |
+| danmar/cppcheck (C++) | `cppcheck_20` | Defects4C bug 20 | 2020-12-27 | `f1169bf2b43f` | 13 | 21.672 | 7.766 | 0 | 13.906 | 9.126 | 4.780 | 962 |
+| danmar/cppcheck (C++) | `cppcheck_24` | Defects4C bug 24 | 2021-07-30 | `6a81b4c17c87` | 13 | 22.872 | 8.210 | 0 | 14.662 | 9.522 | 5.140 | 992 |
+| danmar/cppcheck (C++) | `cppcheck_28` | Defects4C bug 28 | 2022-04-05 | `c4dcfef38564` | 13 | 23.842 | 8.473 | 0 | 15.369 | 9.957 | 5.412 | 1.039 |
+| danmar/cppcheck (C++) | `cppcheck_31` | Defects4C bug 31 | 2022-11-10 | `caa6ff7c2a6e` | 13 | 25.140 | 8.724 | 0 | 16.416 | 10.726 | 5.690 | 1.075 |
 | fmtlib/fmt (C++) | `fmt_4` | Defects4C bug 4 | 2019-02-26 | `287eaab3b277` | 2 | 749 | 185 | 0 | 564 | 448 | 116 | 114 |
 | fmtlib/fmt (C++) | `fmt_7` | Defects4C bug 7 | 2019-12-22 | `e6b37b4aff1a` | 3 | 2.487 | 521 | 0 | 1.966 | 1.541 | 425 | 182 |
 | fmtlib/fmt (C++) | `fmt_10` | Defects4C bug 10 | 2020-08-03 | `279d698e1b37` | 3 | 2.559 | 510 | 0 | 2.049 | 1.608 | 441 | 258 |
@@ -59,7 +59,7 @@ en una posterior); los seis proyectos permiten además el escenario
 | KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_6` | Defects4C bug 6 | 2020-08-13 | `948577c5df3a` | 10 | 5.537 | 2.332 | 0 | 3.205 | 2.084 | 1.121 | 1.408 |
 | KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_8` | Defects4C bug 8 | 2022-02-11 | `0ad83f9139da` | 10 | 5.704 | 2.411 | 0 | 3.293 | 2.136 | 1.157 | 1.430 |
 | KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_11` | Defects4C bug 11 | 2022-08-10 | `0a43a84e0224` | 10 | 6.069 | 2.587 | 0 | 3.482 | 2.240 | 1.242 | 1.491 |
-| **Total** | | | | | | **153.858** | **46.144** | **56** | **107.658** | **69.768** | **37.890** | **16.386** |
+| **Total** | | | | | | **226.313** | **72.413** | **56** | **153.844** | **99.698** | **54.146** | **19.623** |
 
 `Candidatos` son los mutantes generados en líneas cubiertas;
 `Mutantes = Candidatos − No compilan − Fuera de presupuesto` (ver la
@@ -175,7 +175,7 @@ Python 3.11).
    mutante se descarta entero (`discarded_budget`) para no dejar filas con la
    matriz de tests incompleta. La fase de mutación de cada versión tiene un
    tope (`mutation_deadline_s`: 12 h en aws-c-common y Catch2, 24 h en
-   libyang, cppcheck y fmt, 48 h en SPIRV-Tools); los candidatos se procesan
+   libyang y fmt, 48 h en SPIRV-Tools y 72 h en cppcheck); los candidatos se procesan
    en un orden aleatorio fijo y, si se agotara, la versión quedaría marcada
    como parcial (`partial` en `meta.json`) y su verificación fallaría. En
    este dataset **ninguna versión es parcial**: libyang 10 y 15 (con 12 h) y
@@ -346,10 +346,11 @@ versión registra en `meta.json` el commit de la herramienta con que se generó
 (`tool_commit`).
 
 Tiempo: una primera pasada con 22 tandas paralelas (2026-11-30 22:48 →
-2026-12-02 03:30, ~29 h de reloj) y el relanzamiento de las cuatro versiones
-que agotaron su tope (~21 h). Cada versión tardó entre 0,8 h (fmt 4) y 28 h
-(SPIRV-Tools); 296 h de cómputo en total (detalle en
-`dataset_versions/report.md`).
+2026-12-02 03:30, ~29 h de reloj), el relanzamiento de las cuatro versiones
+que agotaron su tope (~21 h) y la regeneración de cppcheck con los 13
+ficheros (5 tandas, 2026-12-04 11:50 → 2026-12-05 20:42, ~33 h). Cada versión
+tardó entre 0,8 h (fmt 4) y 33 h (cppcheck 31); 373 h de cómputo en total
+(detalle en `dataset_versions/report.md`).
 
 ## 5. Limitaciones conocidas
 
@@ -400,7 +401,8 @@ La generación anterior (2026-11-29: 14 versiones de libyang, aws-c-common y
 Catch2, 51.246 mutantes) se sustituye entera:
 
 - Tres proyectos nuevos (cppcheck, fmt y SPIRV-Tools, cinco versiones cada
-  uno, de Defects4C).
+  uno, de Defects4C). cppcheck, con 13 ficheros de checks, es el proyecto
+  con más mutantes (73.533, de 13.180 a 16.416 por versión).
 - Mutantes compilados en Debug como la cobertura: antes, en Release
   (`NDEBUG`), los mutantes en líneas de aserciones (3.834) quedaban siempre
   SURVIVED.
