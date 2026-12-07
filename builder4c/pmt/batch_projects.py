@@ -593,6 +593,9 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
         "test_expansion": test_expansion,
         "expand_tests": str(overrides.get("expand_tests", "") or ""),
         "test_workers": int(overrides.get("test_workers", 1)),
+        # tests con puertos fijos (nng): cada ejecucion en su franja de
+        # puertos para que las ejecuciones en paralelo no choquen
+        "port_isolation": bool(overrides.get("port_isolation", False)),
         "exclude_tests": exclude_tests,
         # texto de TRUE/FALSE en los mutantes (C sin <stdbool.h>: ["1", "0"])
         "bool_literals": overrides.get("bool_literals") or ["true", "false"],

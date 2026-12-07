@@ -1,5 +1,5 @@
 {
-  "_comment": "Tests: cada test ctest es un binario; los NUTS (acutest) se expanden en sus casos (test_expansion=nuts: `<exe> --list`, cada caso con `<exe> \"<nombre>\"`, enlace a la funcion de la tabla { \"nombre\", fn }); los tests convey antiguos se ejecutan enteros. Se mutan los protocolos SP (src/sp/protocol/, cada uno con su test) y utilidades con test propio (url, message, idhash, base64, sha1), presentes en las cinco versiones. No se muta el nucleo (socket, aio, msgqueue, dialer...), que ejecuta toda la suite, ni las plataformas, herramientas, transportes o TLS. Se excluyen las pruebas de estres de duracion fija (nng.reqstress y nng.multistress, 30 s; nng.nonblock, 15 s): generan carga aleatoria durante un tiempo fijo, no son tests unitarios y, como cubren casi todos los protocolos, triplicaban el coste por mutante.",
+  "_comment": "Tests: cada test ctest es un binario; los NUTS (acutest) se expanden en sus casos (test_expansion=nuts: `<exe> --list`, cada caso con `<exe> \"<nombre>\"`, enlace a la funcion de la tabla { \"nombre\", fn }); los tests convey antiguos se ejecutan enteros. Se mutan los protocolos SP (src/sp/protocol/, cada uno con su test) y utilidades con test propio (url, message, idhash, base64, sha1), presentes en las cinco versiones. No se muta el nucleo (socket, aio, msgqueue, dialer...), que ejecuta toda la suite, ni las plataformas, herramientas, transportes o TLS. Se excluyen las pruebas de estres de duracion fija (nng.reqstress y nng.multistress, 30 s; nng.nonblock, 15 s): generan carga aleatoria durante un tiempo fijo, no son tests unitarios y, como cubren casi todos los protocolos, triplicaban el coste por mutante. Aislamiento de puertos (port_isolation): los tests antiguos se registran con un puerto fijo por test (`-p TEST_PORT=13000+20k`, `compat_x 13440`) y los NUTS los reparten con un fichero contador por build; con varias versiones y tests en paralelo dos ejecuciones usaban el mismo puerto y el test fallaba sin relacion con el mutante. Cada ejecucion reserva una franja de puertos propia (pmt/port_slots.py) y los tests enteros se llaman con su comando registrado y el puerto de la franja. Se excluyen los tests de nngcat (scripts de la herramienta de linea de comandos, que no se muta): usan direcciones fijas (ipc:///tmp/nngcat_*, tcp://127.0.0.1:27272) y dejaban procesos colgados.",
   "cmake_flags": [
     "-DNNG_TESTS=ON",
     "-DNNG_ENABLE_TLS=OFF"
@@ -29,10 +29,11 @@
     "src/supplemental/sha1/sha1.c"
   ],
   "test_expansion": "nuts",
-  "exclude_tests": "^nng\\.(reqstress|multistress|nonblock)$",
+  "exclude_tests": "^nng\\.(reqstress|multistress|nonblock)$|^nng\\.nngcat",
   "max_tests": 0,
   "max_mutants": 0,
   "test_workers": 12,
+  "port_isolation": true,
   "mutant_budget_s": 600,
   "mutation_deadline_s": 345600,
   "coverage_max_tests": 0,

@@ -45,6 +45,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+from .port_slots import wrap as port_wrap
+from .test_source_map import whole_test_command
+
 csv.field_size_limit(1 << 30)
 
 RESULT_COLUMNS = [
@@ -492,8 +495,14 @@ def build_command(cfg: dict, ctest_tests: Dict[str, List[str]], ctest_wd: Dict[s
         limit = limit_s or max(1, int(cfg.get("timeout_s", 35)) - 2)
         envs = (ctest_env or {}).get(base) or []
         env_cmd = ("env " + " ".join(shlex.quote(e) for e in envs) + " ") if envs else ""
-        return (f"cd {shlex.quote(wd)} && exec {env_cmd}timeout -k 5 {limit} "
-                f"{shlex.quote(exe)} {shlex.quote(sub)}")
+        cmd = (f"cd {shlex.quote(wd)} && exec {env_cmd}timeout -k 5 {limit} "
+               f"{shlex.quote(exe)} {shlex.quote(sub)}")
+        return port_wrap(cmd) if cfg.get("port_isolation") else cmd
+    if cfg.get("port_isolation") and base in ctest_tests:
+        # como el runner: test entero con su comando y una franja de puertos
+        return port_wrap(whole_test_command(
+            ctest_tests[base], ctest_wd.get(base, ""), (ctest_env or {}).get(base) or [],
+            (limit_s + 2) if limit_s else int(cfg.get("timeout_s", 35))))
     target = shlex.quote(f"^{re.escape(base)}$")
     env = ""
     if sub and mode == "gtest":

@@ -65,8 +65,10 @@ from .test_source_map import (
     load_ctest_tests,
     map_tests,
     split_subtest,
+    whole_test_command,
     write_test_sources_csv,
 )
+from .port_slots import wrap as port_wrap
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -179,6 +181,9 @@ def main(argv=None) -> int:
                         if config.get("exclude_tests") else None)
     expand_only_re = (re.compile(config["expand_tests"])
                       if config.get("expand_tests") else None)
+    # port_isolation: cada ejecucion de test en su franja de puertos
+    # (port_slots); los tests enteros se llaman con su comando registrado
+    port_isolation = bool(config.get("port_isolation", False))
     expanded_ids: Set[str] = set()     # ids `<ctest>/<caso>` generados
     ctest_tests: Dict = {}
     t0 = time.time()
@@ -193,9 +198,17 @@ def main(argv=None) -> int:
         base, sub = (split_subtest(test_name) if test_name in expanded_ids
                      else (test_name, ""))
         if sub and test_expansion in ("catch2", "cppcheck", "nuts", "tinytest"):
-            return direct_command(ctest_tests[base], sub, test_expansion,
-                                  (limit_s + 2) if limit_s else timeout_s,
-                                  ctest_build_dir, coverage_build)
+            cmd = direct_command(ctest_tests[base], sub, test_expansion,
+                                 (limit_s + 2) if limit_s else timeout_s,
+                                 ctest_build_dir, coverage_build)
+            return port_wrap(cmd) if port_isolation else cmd
+        if port_isolation and base in ctest_tests:
+            # test entero con su comando registrado y puertos propios
+            ct = ctest_tests[base]
+            return port_wrap(whole_test_command(
+                ct.command, ct.working_dir, ct.env,
+                (limit_s + 2) if limit_s else timeout_s,
+                ctest_build_dir, coverage_build))
         if anchor_regex:  # modo ctest: -R con el nombre anclado y escapado
             target = shlex.quote(f"^{re.escape(base)}$")
         else:

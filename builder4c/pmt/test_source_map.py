@@ -666,6 +666,27 @@ def direct_command(ctest: CtestTest, sub: str, mode: str, timeout_s: int,
             f"{shlex.quote(exe)} {shlex.quote(spec)}")
 
 
+def whole_test_command(command: List[str], working_dir: str, env: List[str],
+                       timeout_s: int, build_dir: str = "",
+                       alt_build_dir: str = "") -> str:
+    """Comando shell que ejecuta un test ctest entero llamando a su comando
+    registrado (sin ctest), con el puerto fijo de sus argumentos sustituido
+    por $PMT_PORT (lo fija `port_slots`). `timeout` de coreutils: 124 = TIME.
+    Mismo contrato de tiempo que `direct_command`."""
+    from .port_slots import port_args
+    exe = command[0]
+    cwd = working_dir or str(Path(exe).parent)
+    if build_dir and alt_build_dir:
+        b = build_dir.rstrip("/")
+        exe = exe.replace(b, alt_build_dir.rstrip("/"), 1)
+        cwd = cwd.replace(b, alt_build_dir.rstrip("/"), 1)
+    limit = max(1, int(timeout_s) - 2)
+    env_s = ("env " + " ".join(shlex.quote(e) for e in env) + " ") if env else ""
+    args = port_args(command[1:])
+    return (f"cd {shlex.quote(cwd)} && exec {env_s}timeout -k 5 {limit} "
+            f"{shlex.quote(exe)}" + (f" {args}" if args else ""))
+
+
 def prune_catch_sections(text: str, line: int, path: List[str]) -> Optional[List[str]]:
     """Lineas del TEST_CASE que contiene `line` quitando las SECTION hermanas
     que no estan en `path` (lo que ejecuta Catch2 con -c a -c b ...).
