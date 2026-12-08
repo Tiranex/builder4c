@@ -296,6 +296,29 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       de SPIRV 6/8/11) y republica versiones ya publicadas; el dataset v4 se
       montó en local (24 versiones de v3 + 5 de cppcheck). El anterior queda
       en `dataset_versions_2026-12-03.zip`.
+- [x] **Dataset v5 (2026-12-08)**: libevent y nng, 5 versiones cada uno.
+      Modos de expansión nuevos `tinytest` (libevent `regress grupo/caso`,
+      backend `timerfd_EPOLL`, tablas `testcase_t` leídas tras `gcc -E -P`) y
+      `nuts` (nng, `<exe> "<caso>"`), ENVIRONMENT de ctest en sub-tests,
+      `--probe-mutants N` (sondeo de coste). libevent 2.1.8 sustituida por
+      2.1.10 (no enlaza con glibc ≥ 2.36); en nng fuera las pruebas de estrés
+      de duración fija, los tests de `nngcat` y `httpclient`. 12 tests en
+      paralelo por mutante y tope de 96 h. Una primera generación de nng dio
+      falsos KILLED por **choques de puertos** entre tandas (tests antiguos con
+      `-p TEST_PORT` fijo, 9 de 10 copias simultáneas de `nng.tcp` fallan): se
+      descartó y se relanzó con `port_isolation` (`pmt/port_slots.py`, franja
+      de puertos por ejecución con `flock`; código 900aa07). AppArmor del
+      servidor impide `unshare` sin root. libevent se generó con ca43279
+      (`tool_commit` corregido a mano en sus `meta.json`: `TOOL_COMMIT` se
+      cambió con las tandas en marcha). Resultado: libevent 41.912 mutantes,
+      nng 29.813; las 10 verify OK. **Total: 225.569 mutantes** (141.057
+      KILLED / 84.512 SURVIVED), 39 versiones de 8 proyectos, 22.938 tests
+      (25 de libevent sin `TestMethodCode`: el extractor no reconoce
+      `http_basic_test` por la firma partida con `\` ni las funciones de
+      `regress.c` tras un `#ifdef` con paréntesis desequilibrados);
+      reejecución 1.546/1.560 evaluables, todos reproducen. Montado en local
+      con `publish_dataset` (29 versiones de v4 + 10 nuevas); el anterior queda
+      en `dataset_versions_2026-12-05.zip`.
 
 ## Resultados de la demo (Demo_1)
 

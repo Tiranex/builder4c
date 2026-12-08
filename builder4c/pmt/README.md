@@ -179,6 +179,8 @@ con enlace a su funcion:
 | `gtest` | `<exe> --gtest_list_tests` (un nombre repetido, p. ej. dos `TEST_F` iguales en espacios de nombres anonimos de ficheros distintos, es un solo test: el filtro los ejecuta juntos) | `GTEST_FILTER=Suite.Name ctest -R ^<test>$` |
 | `catch2` | `<exe> --list-tests --verbosity high -r xml` (trae fichero y linea) | `cd <wd> && exec timeout -k 5 T <exe> "<nombre escapado>"` (sin ctest) |
 | `cppcheck` | `TEST_CASE(x)` de cada fixture `TestFixture("TestX")` en `test/*.cpp` (un test ctest por fixture con `-DREGISTER_TESTS=ON`) | `testrunner TestX::x` |
+| `nuts` | `<exe> --list` de los binarios NUTS/acutest cuyo fichero tiene una tabla `{ "nombre", fn }` (nng); enlace a `fn` | `cd <wd> && exec timeout -k 5 T <exe> "<nombre>"` (sin ctest) |
+| `tinytest` | `regress --list-tests` (`grupo/caso`); enlace leyendo las tablas `testcase_t` tras `gcc -E -P` con los flags de `compile_commands.json` (en los casos *legacy*, la funcion es el quinto campo) | `cd <wd> && exec env <ENVIRONMENT del test ctest> timeout -k 5 T regress grupo/caso` |
 
 - La cmocka 1.1.7 de Ubuntu **no** lee ninguna variable de filtro: la imagen
   Docker compila `docker/cmocka_filter.c`, un shim `LD_PRELOAD` que llama a
@@ -204,6 +206,16 @@ de libyang, no generan kills falsos). Limite por test =
 `t_base` medido en la linea base (`raw/test_timeouts.csv`); si mas de 3
 tests agotan el tiempo, se confirman 3 a solas y, si repiten, se aceptan
 todos (bucle infinito sistematico).
+
+`port_isolation` (`pmt_overrides.json`, nng): para tests que usan puertos
+TCP fijos (`-p TEST_PORT=13000`, un unico argumento numerico) o un fichero
+contador de puertos por build (`NUTS_PORT_FILE`), cada ejecucion reserva
+una franja libre con `pmt/port_slots.py` (un `flock` por franja en
+`/tmp/pmt_port_slots`, que el sistema libera aunque el proceso muera) y
+recibe `PMT_PORT` y su propio `NUTS_PORT_FILE`; los tests enteros se llaman
+con su comando registrado en ctest y el puerto sustituido. Asi las tandas y
+los tests en paralelo no chocan por el mismo puerto. `verify_dataset`
+construye los mismos comandos.
 
 `pmt.test_source_map --relink [--expansion catch2 --expand-only ^RunTests$]`
 vuelve a enlazar un raw ya generado con el indice actual sin empeorar

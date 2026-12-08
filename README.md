@@ -3,8 +3,9 @@
 Este repositorio contiene:
 
 - **`dataset_versions/`** (generado, excluido de git) — el dataset de
-  mutantes de 29 versiones de seis proyectos C/C++ reales (libyang,
-  aws-c-common, Catch2, cppcheck, fmt y SPIRV-Tools; 153.844 mutantes;
+  mutantes de 39 versiones de ocho proyectos C/C++ reales (libyang,
+  aws-c-common, Catch2, cppcheck, fmt, SPIRV-Tools, libevent y nng;
+  225.569 mutantes;
   escenarios cross-project y cross-version), documentado en
   [`DATASET.md`](DATASET.md), con exactamente el mismo esquema (19 columnas) que los datasets PMT generados en
   Java con la herramienta [Major](https://mutation-testing.org/), más su
@@ -26,7 +27,7 @@ Este repositorio contiene:
 
 ## Reproducir el dataset
 
-El dataset de versiones (`dataset_versions/`, 29 versiones de seis
+El dataset de versiones (`dataset_versions/`, 39 versiones de ocho
 proyectos) se genera en un Linux sin Docker ni permisos de
 administrador con los scripts de `builder4c/native/`, y se documenta en
 [`DATASET.md`](DATASET.md). Requisitos: Ubuntu 24.04 con `build-essential
@@ -42,7 +43,7 @@ python3 -m unittest discover -s tests_pmt          # tests del pipeline
 # 1) humo: el pipeline completo con 5 mutantes en una version de cada proyecto
 EXTRA="--smoke" REPLAY=2 ./native/run_versions.sh CESNET___libyang out_smoke 8
 
-# 2) las 29 versiones de projects_v1/<p>/versions.json en tandas paralelas
+# 2) las 39 versiones de projects_v1/<p>/versions.json en tandas paralelas
 #    (una linea por tanda: nombre, proyecto, versiones; cada tanda procesa sus
 #    versiones una detras de otra: batch -> verify_dataset --replay 20 ->
 #    source_snapshot/ -> borra el checkout y los builds). Espera a que la
@@ -64,7 +65,17 @@ spv1 KhronosGroup___SPIRV-Tools 1
 spv3 KhronosGroup___SPIRV-Tools 3
 spv6 KhronosGroup___SPIRV-Tools 6
 spv8 KhronosGroup___SPIRV-Tools 8
-spv11 KhronosGroup___SPIRV-Tools 11" MAX_LOAD=25 PMT_BUILD_JOBS=4 ./native/launch_when_idle.sh
+spv11 KhronosGroup___SPIRV-Tools 11
+le1 libevent___libevent 1
+le2 libevent___libevent 2
+le3 libevent___libevent 3
+le4 libevent___libevent 4
+le5 libevent___libevent 5
+nng1 nanomsg___nng 1
+nng2 nanomsg___nng 2
+nng3 nanomsg___nng 3
+nng4 nanomsg___nng 4
+nng5 nanomsg___nng 5" MAX_LOAD=25 PMT_BUILD_JOBS=4 ./native/launch_when_idle.sh
 
 # 3) publicar: CSV concatenados, reporte y una carpeta por version
 python3 -m pmt.publish_dataset --dest ../dataset_versions \
@@ -81,15 +92,19 @@ Límites efectivos (`projects_v1/<p>/pmt_overrides.json`): todos los
 mutantes candidatos en líneas cubiertas, sin muestreo (`max_mutants: 0`);
 600 s por mutante para ejecutar todos sus tests (`mutant_budget_s`); tope de
 la fase de mutación de cada versión (`mutation_deadline_s`) de 12 h en
-aws-c-common y Catch2, 24 h en libyang y fmt, 48 h en SPIRV-Tools y 72 h
-en cppcheck (si se alcanza, la versión queda marcada como parcial y la
+aws-c-common y Catch2, 24 h en libyang y fmt, 48 h en SPIRV-Tools, 72 h
+en cppcheck y 96 h en libevent y nng (si se alcanza, la versión queda marcada como parcial y la
 verificación falla); 4 h para medir la cobertura; timeout por test
 `max(3 s, 10 × t + 2 s)` con `t` lo que tarda sin mutar (máximo 60 s, 120 s
-en cppcheck y SPIRV-Tools); 4 tests en paralelo por mutante. En un servidor
-de 64 hilos, las 29 versiones tardaron ~29 h de reloj en 22 tandas, más
-~21 h para relanzar las cuatro que agotaron un tope anterior y ~33 h para
-regenerar cppcheck con 13 ficheros (373 h de cómputo; detalle en
-`dataset_versions/report.md` y en `DATASET.md`).
+en cppcheck y SPIRV-Tools); 4 tests en paralelo por mutante (12 en
+libevent y nng). Los tests con puertos fijos (nng, `port_isolation`) se
+ejecutan cada uno en su franja de puertos (`pmt/port_slots.py`) para que
+las tandas paralelas no choquen. En un servidor de 64 hilos, las 29
+primeras versiones tardaron ~29 h de reloj en 22 tandas, más ~21 h para
+relanzar las cuatro que agotaron un tope anterior y ~33 h para regenerar
+cppcheck con 13 ficheros; libevent y nng, ~40 h y ~24 h en 5 tandas cada uno
+(639 h de cómputo en total; detalle en `dataset_versions/report.md` y en
+`DATASET.md`).
 
 También se puede usar Docker (`builder4c/docker/run_batch.sh --only <p>
 --all-versions`, ver [`builder4c/GUIA_UBUNTU.md`](builder4c/GUIA_UBUNTU.md)

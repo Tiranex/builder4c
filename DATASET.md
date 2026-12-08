@@ -1,23 +1,24 @@
 # Dataset PMT C/C++: cómo se generó y en qué difiere del de Java
 
 Este documento describe el dataset de *Predictive Mutation Testing* de
-`dataset_versions/`: 29 versiones de seis proyectos C/C++ reales con el mismo
+`dataset_versions/`: 39 versiones de ocho proyectos C/C++ reales con el mismo
 esquema que los datasets Java generados con
 [Major](https://mutation-testing.org/) (`<Proyecto>_<versión>_results.csv`, 19
 columnas, y `_test_map.csv`). Recoge las decisiones tomadas para generarlo y
 todas las diferencias con el dataset Java, para poder interpretar resultados
 obtenidos con él.
 
-**Total: 29 versiones de 6 proyectos, 153.844 mutantes (99.698 KILLED /
-54.146 SURVIVED) y 19.623 tests, todos con su código enlazado.** Las 29
-versiones pasan la verificación estática y en la reejecución todos los
-mutantes evaluados reproducen su resultado (`dataset_versions/verification.md`);
-ninguna es parcial.
+**Total: 39 versiones de 8 proyectos, 225.569 mutantes (141.057 KILLED /
+84.512 SURVIVED) y 22.938 tests, todos enlazados a su fichero de test y
+22.913 con su código** (los 25 restantes, en §5). Las 39 versiones pasan la
+verificación estática y en la reejecución todos los mutantes evaluados
+reproducen su resultado (`dataset_versions/verification.md`); ninguna es
+parcial.
 
-Operadores: COR 52.966 (18.195 sobre la condición simple de un `if`/`while`
-y 9.276 que sustituyen una condición compuesta entera, `&& → FALSE` y
-`|| → TRUE`), ROR 40.153, LVR 28.073, STD 21.314, AOR 11.338. Tipos de
-muerte: FAIL 80.111, EXC 17.066, TIME 2.521.
+Operadores: COR 62.733 (22.761 sobre la condición simple de un `if`/`while`
+y 10.578 que sustituyen una condición compuesta entera, `&& → FALSE` y
+`|| → TRUE`), ROR 58.736, LVR 45.834, STD 42.667, AOR 15.599. Tipos de
+muerte: FAIL 104.894, EXC 27.514, TIME 8.649.
 
 ## 1. Versiones y commits
 
@@ -25,7 +26,7 @@ Cada versión es un commit fijo, registrado en `projects_v1/<p>/versions.json` y
 en el `meta.json` de la propia versión (`commit`, `version_label`,
 `version_date`). Las versiones de un proyecto están separadas en el tiempo,
 para el escenario *cross-version* (entrenar con versiones anteriores y probar
-en una posterior); los seis proyectos permiten además el escenario
+en una posterior); los ocho proyectos permiten además el escenario
 *cross-project*.
 
 | Proyecto | Versión | Qué es | Fecha | Commit | Ficheros mutados | Candidatos | No compilan | Fuera de presupuesto | Mutantes | KILLED | SURVIVED | Tests |
@@ -59,7 +60,17 @@ en una posterior); los seis proyectos permiten además el escenario
 | KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_6` | Defects4C bug 6 | 2020-08-13 | `948577c5df3a` | 10 | 5.537 | 2.332 | 0 | 3.205 | 2.084 | 1.121 | 1.408 |
 | KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_8` | Defects4C bug 8 | 2022-02-11 | `0ad83f9139da` | 10 | 5.704 | 2.411 | 0 | 3.293 | 2.136 | 1.157 | 1.430 |
 | KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_11` | Defects4C bug 11 | 2022-08-10 | `0a43a84e0224` | 10 | 6.069 | 2.587 | 0 | 3.482 | 2.240 | 1.242 | 1.491 |
-| **Total** | | | | | | **226.313** | **72.413** | **56** | **153.844** | **99.698** | **54.146** | **19.623** |
+| libevent/libevent (C) | `libevent_1` | `release-2.1.10-stable` | 2019-05-26 | `64a25bcdf54a` | 8 | 8.872 | 1.311 | 0 | 7.561 | 3.918 | 3.643 | 144 |
+| libevent/libevent (C) | `libevent_2` | `release-2.1.12-stable` | 2020-07-05 | `5df3037d1055` | 8 | 8.943 | 1.311 | 0 | 7.632 | 4.025 | 3.607 | 147 |
+| libevent/libevent (C) | `libevent_3` | `release-2.2.1-alpha` | 2023-05-21 | `fe9dc8f614db` | 8 | 10.224 | 1.489 | 0 | 8.735 | 4.567 | 4.168 | 178 |
+| libevent/libevent (C) | `libevent_4` | `master` del 2025-02-03 | 2025-02-03 | `112421c8fa48` | 8 | 10.449 | 1.494 | 0 | 8.955 | 4.713 | 4.242 | 187 |
+| libevent/libevent (C) | `libevent_5` | `master` del 2026-08-29 | 2026-08-29 | `d82464a277d0` | 8 | 10.538 | 1.509 | 0 | 9.029 | 4.767 | 4.262 | 192 |
+| nanomsg/nng (C) | `nng_1` | v1.4.0 | 2021-02-07 | `d020adda8f03` | 22 | 7.683 | 1.865 | 0 | 5.818 | 3.779 | 2.039 | 428 |
+| nanomsg/nng (C) | `nng_2` | v1.6.0 | 2023-11-26 | `a6de76c0b1e0` | 22 | 7.751 | 1.884 | 1 | 5.866 | 3.836 | 2.030 | 474 |
+| nanomsg/nng (C) | `nng_3` | v1.8.0 | 2024-04-21 | `29b73962b939` | 22 | 7.861 | 1.903 | 0 | 5.958 | 3.852 | 2.106 | 513 |
+| nanomsg/nng (C) | `nng_4` | v1.10.0 | 2025-01-04 | `82b891248a2a` | 22 | 7.980 | 1.905 | 0 | 6.075 | 3.941 | 2.134 | 524 |
+| nanomsg/nng (C) | `nng_5` | v1.12.4 | 2026-08-30 | `d504cf08ae8c` | 22 | 8.001 | 1.905 | 0 | 6.096 | 3.961 | 2.135 | 528 |
+| **Total** | | | | | | **314.615** | **88.989** | **57** | **225.569** | **141.057** | **84.512** | **22.938** |
 
 `Candidatos` son los mutantes generados en líneas cubiertas;
 `Mutantes = Candidatos − No compilan − Fuera de presupuesto` (ver la
@@ -87,6 +98,12 @@ sección 2).
   separación en `include/fmt/format-inl.h` + `src/format.cc` que se muta).
 - **SPIRV-Tools** (C++): bugs 1, 3, 6, 8 y 11. Las dependencias se descargan
   en la revisión fijada por cada commit (`utils/git-sync-deps`).
+- **libevent** (C): no está en Defects4C; releases 2.1.10, 2.1.12 y
+  2.2.1-alpha y dos commits de `master` (2025 y 2026), con id correlativo por
+  fecha. La 2.1.8 no enlaza con glibc ≥ 2.36, que trae su propio
+  `arc4random_addrandom`, y se sustituyó por la 2.1.10.
+- **nng** (C): no está en Defects4C; releases v1.4.0, v1.6.0, v1.8.0,
+  v1.10.0 y v1.12.4 (serie 1.x), con id correlativo por fecha.
 
 ### Ficheros mutados
 
@@ -147,6 +164,17 @@ Aplicación en cada proyecto:
   versiones, entre ellos los de los bugs de Defects4C (`ccp_pass`, `fold`,
   `value_number_table`, `upgrade_memory_model`, `register_pressure`),
   probados por los binarios `test_opt`, `test_opt_loops` y `test_reduce`.
+- **libevent** (8 ficheros): módulos con su propio grupo de casos en la suite
+  `regress`: `http.c`, `evdns.c`, `evrpc.c`, `event_tagging.c`, `listener.c`
+  y los bufferevents `ratelim`, `filter` y `pair`. No se muta el núcleo
+  (`event.c`, `buffer.c`, `evutil.c`, los backends), que ejecuta toda la
+  suite.
+- **nng** (22 ficheros): los 17 protocolos SP de `src/sp/protocol/` (req/rep,
+  pub/sub, pair 0 y 1, bus, push/pull, survey/respond y sus variantes `x*`),
+  cada uno con su test NUTS, y utilidades con test propio (`url.c`,
+  `message.c`, `idhash.c`, `base64.c`, `sha1.c`). No se muta el núcleo
+  (socket, aio, colas, dialer...), que ejecuta toda la suite, ni las
+  plataformas, los transportes, TLS o las herramientas.
 
 ### Compilación con GCC 13
 
@@ -175,7 +203,8 @@ Python 3.11).
    mutante se descarta entero (`discarded_budget`) para no dejar filas con la
    matriz de tests incompleta. La fase de mutación de cada versión tiene un
    tope (`mutation_deadline_s`: 12 h en aws-c-common y Catch2, 24 h en
-   libyang y fmt, 48 h en SPIRV-Tools y 72 h en cppcheck); los candidatos se procesan
+   libyang y fmt, 48 h en SPIRV-Tools, 72 h en cppcheck y 96 h en libevent y
+   nng); los candidatos se procesan
    en un orden aleatorio fijo y, si se agotara, la versión quedaría marcada
    como parcial (`partial` en `meta.json`) y su verificación fallaría. En
    este dataset **ninguna versión es parcial**: libyang 10 y 15 (con 12 h) y
@@ -262,14 +291,16 @@ Cómo se ejecuta y de dónde sale cada test:
 | Catch2 | un `TEST_CASE` de `SelfTest` (la suite `RunTests` dividida en sus casos) o un `add_test` de CTest | `SelfTest "<nombre del TEST_CASE>"` o `ctest -R ^<nombre>$` |
 | cppcheck | un `TEST_CASE(x)` de un fixture del `testrunner` | `testrunner TestX::x` |
 | fmt, SPIRV-Tools | un caso de un binario googletest (`TEST`, `TEST_F` o una instancia de un `TEST_P`) | `GTEST_FILTER=Suite.Caso ctest -R ^<binario>$` |
+| libevent | un caso de la suite `regress` (tinytest, `grupo/caso`) con el backend `timerfd_EPOLL`, o un test CTest de otro binario (`test-ratelim`, `test-fdleak`...) | `regress grupo/caso` con el `ENVIRONMENT` de su test CTest (fija el backend), o el comando del test CTest |
+| nng | un caso de un test NUTS (acutest) o un test antiguo (convey, compat) entero | `<binario> "<nombre del caso>"` o el comando registrado en CTest, con los puertos de su franja (§4) |
 
 | Granularidad | `TestMethodCode` |
 |---|---|
-| `function` | la función del caso: `AWS_TEST_CASE`, `UTEST` de cmocka (también cuando el `main()` que la registra está en otro fichero), `TEST_CASE` de Catch2 o de cppcheck, `TEST`/`TEST_F`/`TEST_P` de googletest (todas las instancias de un `TEST_P` comparten su código), función de un `REGISTER_TEST_CASE` |
+| `function` | la función del caso: `AWS_TEST_CASE`, `UTEST` de cmocka (también cuando el `main()` que la registra está en otro fichero), `TEST_CASE` de Catch2 o de cppcheck, `TEST`/`TEST_F`/`TEST_P` de googletest (todas las instancias de un `TEST_P` comparten su código), función de un `REGISTER_TEST_CASE`, la función de la tabla `{ "nombre", fn }` de un test NUTS (nng) o la de la tabla `testcase_t` de tinytest (libevent, leída tras el preprocesador; en los casos *legacy* la función real es el quinto campo) |
 | `section` | el `TEST_CASE` sin las `SECTION` que ese test no ejecuta (Catch2 `-c <sección>`) |
 | `macro` | la invocación de la macro que genera el test, su `#define` expandido y las funciones que recibe |
-| `ctest` | la definición del test en CMake (`add_test`, `set_tests_properties` y el comando resuelto): tests de CLI de Catch2 que no ejecutan ningún caso |
-| `file` | el fichero completo, cuando el test ejecuta un fichero entero (scripts, fuzzers) |
+| `ctest` | la definición del test en CMake (`add_test`, `set_tests_properties` y el comando resuelto): tests que no ejecutan ningún caso de un fichero de tests (CLI de Catch2, pruebas de rendimiento `inproc_thr`/`inproc_lat` de nng) |
+| `file` | el fichero completo, cuando el test ejecuta un fichero entero (scripts, fuzzers, tests antiguos de nng que se ejecutan enteros, binarios de libevent fuera de `regress`) |
 
 Otros ficheros:
 
@@ -307,8 +338,22 @@ Otros ficheros:
    mutado (o parte de su nombre) y después el resto. Solo SPIRV-Tools llega
    al tope (ver la sección 5).
 4. **Mutantes**: por cada mutante se ejecutan todos los tests que cubren su
-   línea, 4 en paralelo. Todo test que falla en paralelo se vuelve a ejecutar
-   solo y su veredicto es el de esa ejecución aislada.
+   línea, 4 en paralelo (12 en libevent y nng, cuyos tests pasan casi todo el
+   tiempo esperando a temporizadores y sockets). Todo test que falla en
+   paralelo se vuelve a ejecutar solo y su veredicto es el de esa ejecución
+   aislada.
+   - **Puertos (nng)**: CMake registra los tests antiguos de nng con un puerto
+     TCP fijo por test (`-p TEST_PORT=13000`, `compat_bus 13480`) y los NUTS
+     se reparten los puertos con un fichero contador en el directorio de
+     build. Con varias versiones y tests a la vez en la misma máquina, dos
+     ejecuciones podían usar el mismo puerto y una fallaba sin relación con
+     el mutante. Cada ejecución de un test de nng reserva una franja de
+     puertos libre (`pmt/port_slots.py`, un bloqueo por franja que el sistema
+     libera aunque el proceso muera) y recibe sus propios puertos: los tests
+     antiguos se llaman con su comando registrado y el puerto de la franja, y
+     los NUTS con su propio fichero contador. La verificación reconstruye los
+     mismos comandos. Con 10 copias de `nng.tcp` a la vez fallan 9 con el
+     puerto fijo y ninguna con las franjas.
 5. **Muerte de un mutante** (equivalencias con Major):
    - `FAIL`: el test termina con código distinto de 0.
    - `EXC`: el proceso muere por una señal (abort, SIGSEGV, SIGFPE...). Los
@@ -321,12 +366,13 @@ Otros ficheros:
 6. **Dataset y verificación**: `pmt.build_dataset` construye los CSV y
    `pmt.verify_dataset` los comprueba en cada versión (ver
    `dataset_versions/verification.md`). La reejecución reaplica 20 mutantes
-   KILLED y 20 SURVIVED por versión (1.160 en total). Se pudieron evaluar
-   1.156 y todos reproducen su resultado. Los 4 restantes son 2 SURVIVED de
-   aws-c-common_4 y 2 de aws-c-common_5: un test que los cubre
-   (`test_scheduler_cancellation_for_pending_scheduled_task`, que depende de
-   tiempos del planificador) ya fallaba sin mutar al reejecutarlo, así que no
-   se pueden evaluar (aviso `replay_test_rojo_sin_mutar`).
+   KILLED y 20 SURVIVED por versión (1.560 en total). Se pudieron evaluar
+   1.546 y todos reproducen su resultado. Los 14 restantes no se pueden
+   evaluar porque un test que los cubre ya fallaba sin mutar al
+   reejecutarlo (aviso `replay_test_rojo_sin_mutar`): 4 SURVIVED de
+   aws-c-common_4 y _5 (`test_scheduler_cancellation_for_pending_scheduled_task`,
+   que depende de tiempos del planificador), 1 de libevent_2 y 9 de nng
+   (tests de red sensibles a la carga de la máquina).
 7. **Correcciones posteriores** (`pmt.fix_raw`, sin repetir la mutación,
    anotadas en `post_fixes` del `meta.json`): en fmt 7, 10, 13 y 14 el
    `Method` de 28 a 301 mutantes por versión recibe los argumentos de la
@@ -348,9 +394,12 @@ versión registra en `meta.json` el commit de la herramienta con que se generó
 Tiempo: una primera pasada con 22 tandas paralelas (2026-11-30 22:48 →
 2026-12-02 03:30, ~29 h de reloj), el relanzamiento de las cuatro versiones
 que agotaron su tope (~21 h) y la regeneración de cppcheck con los 13
-ficheros (5 tandas, 2026-12-04 11:50 → 2026-12-05 20:42, ~33 h). Cada versión
-tardó entre 0,8 h (fmt 4) y 33 h (cppcheck 31); 373 h de cómputo en total
-(detalle en `dataset_versions/report.md`).
+ficheros (5 tandas, 2026-12-04 11:50 → 2026-12-05 20:42, ~33 h). libevent y
+nng se generaron con 5 tandas cada uno: libevent del 2026-12-06 10:31 al
+2026-12-08 02:43 y nng, relanzado con el aislamiento de puertos, del
+2026-12-07 08:48 al 2026-12-08 08:55. Cada versión tardó entre 0,8 h (fmt 4)
+y 40 h (libevent 5); 639 h de cómputo en total (detalle en
+`dataset_versions/report.md`).
 
 ## 5. Limitaciones conocidas
 
@@ -386,6 +435,28 @@ tardó entre 0,8 h (fmt 4) y 33 h (cppcheck 31); 373 h de cómputo en total
   espacios de nombres anónimos de ficheros distintos) son un solo test, porque
   el filtro los ejecuta juntos; su código es el de una de las dos
   definiciones.
+- **libevent, un solo backend**: CTest registra cada test de `regress` una vez
+  por backend de eventos (EPOLL, POLL, SELECT, changelist, signalfd...),
+  que ejecutan el mismo código de los ficheros mutados; se usa solo
+  `timerfd_EPOLL` (el de Linux por defecto) y se excluye el resto.
+- **libevent, 25 tests sin código**: en cada versión 5 casos de `regress`
+  (`http_basic`, `evtag_int`, `evtag_fuzz`, `evtag_encoding` y `evtag_peek`)
+  están enlazados a su fichero, línea y función en `*_test_sources.csv`, pero
+  su `TestMethodCode` queda vacío: el extractor no reconoce la función
+  (`http_basic_test` tiene su firma partida con `\`, y en `regress.c` un
+  `#ifdef` con un `if (` distinto en cada rama desequilibra los paréntesis
+  hasta el final del fichero). No afecta a ningún mutante.
+- **nng, tests excluidos**: las pruebas de estrés de duración fija
+  (`nng.reqstress`, `nng.multistress`, 30 s; `nng.nonblock`, 15 s), que
+  generan carga aleatoria durante un tiempo fijo y triplicaban el coste por
+  mutante; los tests de `nngcat` (la herramienta de línea de comandos, que no
+  se muta), que usan direcciones fijas (`ipc:///tmp/nngcat_*`,
+  `tcp://127.0.0.1:27272`); y `nng.httpclient`, que necesita acceso a
+  internet y falla en la línea base. Los tests antiguos de nng
+  (convey/compat) se ejecutan enteros: cubren varios protocolos a la vez.
+- En la línea base algunos tests de red pueden fallar por la carga de la
+  máquina y se descartan como cualquier test rojo (dos casos de
+  `compat_tcp_test` en nng 1 y uno en nng 3).
 - En C++, el calificador de clase de `Method` se toma del texto: si un método
   se define fuera de la clase con el namespace delante (`ns::Clase::f`), el
   namespace aparece en el calificador.
@@ -393,12 +464,25 @@ tardó entre 0,8 h (fmt 4) y 33 h (cppcheck 31); 373 h de cómputo en total
   fila la lista de tests que cubren el mutante, como en el esquema Java.
 - `source_snapshot/` contiene código de los proyectos originales:
   aws-c-common (Apache-2.0), libyang (BSD-3-Clause), Catch2 (BSL-1.0),
-  cppcheck (GPL-3.0), fmt (MIT) y SPIRV-Tools (Apache-2.0).
+  cppcheck (GPL-3.0), fmt (MIT), SPIRV-Tools (Apache-2.0), libevent
+  (BSD-3-Clause) y nng (MIT).
 
-## 6. Cambios respecto a la generación anterior
+## 6. Cambios respecto a generaciones anteriores
 
-La generación anterior (2026-11-29: 14 versiones de libyang, aws-c-common y
-Catch2, 51.246 mutantes) se sustituye entera:
+Respecto a la del 2026-12-05 (29 versiones de 6 proyectos, 153.844
+mutantes), que se conserva entera:
+
+- Dos proyectos nuevos en C, cinco versiones cada uno: libevent (41.912
+  mutantes, de 7.561 a 9.029 por versión) y nng (29.813, de 5.818 a 6.096).
+  Sus suites se ejecutan caso a caso con dos modos nuevos: tinytest
+  (`regress grupo/caso`) y NUTS/acutest (`<binario> "<caso>"`).
+- Aislamiento de puertos entre tests en paralelo (§4). Una primera
+  generación de nng sin él daba, en nng 1, un 9,5 % de mutantes KILLED solo
+  por tests de red y un 71 % de KILLED; con él, un 1,1 % y un 65 %. Se
+  descartó entera y no forma parte del dataset.
+
+Respecto a la del 2026-11-29 (14 versiones de libyang, aws-c-common y
+Catch2, 51.246 mutantes), que se sustituyó entera:
 
 - Tres proyectos nuevos (cppcheck, fmt y SPIRV-Tools, cinco versiones cada
   uno, de Defects4C). cppcheck, con 13 ficheros de checks, es el proyecto
