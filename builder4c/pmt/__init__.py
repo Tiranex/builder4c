@@ -11,9 +11,10 @@ Modulos:
     source_extract  extraccion de metodos/funciones (Java y C++) y tokenizador PMT
     dataset         construccion de las filas del dataset final
     build_dataset   CLI: raw + codigo fuente -> dataset final
-    cpp_mutator     generacion de mutantes para C++ (ROR/AOR/COR/LVR/STD)
+    cpp_mutator     generacion de mutantes para C++ (ROR/AOR/COR/LVR/STD/LOR/SOR/ORU)
     coverage_gcov   matriz de cobertura test<->linea via gcov
     mutation_runner CLI: ejecuta la mutacion sobre un proyecto C++ y emite el raw
+    append_raw      CLI: fusiona un raw de operadores nuevos con uno existente
 """
 
 __version__ = "0.1.0"

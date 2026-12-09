@@ -148,7 +148,12 @@ def main(argv=None) -> int:
                         help="limite de mutantes a procesar (0 = todos)")
     parser.add_argument("--deadline-s", type=int, default=0,
                         help="tiempo maximo de la fase de analisis (0 = sin limite)")
+    parser.add_argument("--operators", default="",
+                        help="generar solo estos operadores (p. ej. LOR,SOR,ORU); "
+                             "por defecto todos. Sirve para ampliar una version ya "
+                             "generada con operadores nuevos (ver pmt.append_raw)")
     args = parser.parse_args(argv)
+    only_ops = {o.strip().upper() for o in args.operators.split(",") if o.strip()}
 
     config_path = Path(args.config).resolve()
     root = config_path.parent
@@ -403,6 +408,10 @@ def main(argv=None) -> int:
             candidates.append((src, mut))
     candidates.sort(key=lambda sm: (sm[0], sm[1].line, sm[1].start_off))
     logger.info("generados %d mutantes candidatos", len(candidates))
+    if only_ops:
+        candidates = [(s_, m) for s_, m in candidates if m.operator in only_ops]
+        logger.info("%d candidatos de los operadores %s", len(candidates),
+                    ",".join(sorted(only_ops)))
     if cov_config:
         # un mutante no cubierto no genera fila en el dataset: no merece
         # compilarse ni ejecutarse
@@ -619,6 +628,7 @@ def main(argv=None) -> int:
         "test_expansion": test_expansion or None,
         "max_mutants": args.max_mutants or None,
         "deadline_s": args.deadline_s or None,
+        "operators": sorted(only_ops) or None,
         "candidates": len(candidates),
         "discarded_no_compile": discarded,
         "discarded_budget": discarded_budget,

@@ -343,7 +343,8 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
                     max_mutants: int = MAX_MUTANTS,
                     smoke: bool = False,
                     version: Optional[dict] = None,
-                    probe_mutants: int = 0) -> ProjectResult:
+                    probe_mutants: int = 0,
+                    operators: str = "") -> ProjectResult:
     """Procesa un proyecto en una version. `version` es una entrada de
     versions.json; con None se usa el commit de project.json como version 1."""
     t0 = time.time()
@@ -635,7 +636,8 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
                  "--config", str(repo_dir / "mutation.json"),
                  "--out", str(raw_dir),
                  "--max-mutants", str(max_mutants),
-                 "--deadline-s", str(mut_deadline)],
+                 "--deadline-s", str(mut_deadline)]
+                + (["--operators", operators] if operators else []),
                 cwd=pmt_cwd, stdout=log_fh, stderr=subprocess.STDOUT,
                 timeout=(mut_deadline + mutation_config["build_timeout_s"] * 2
                          + (cov_deadline if coverage_cfg else 0) + 600))
@@ -745,6 +747,10 @@ def main(argv=None) -> int:
                         help="sondeo: tests y cobertura completos, pero solo N "
                              "mutantes muestreados (tiempo por mutante, cobertura "
                              "real de los ficheros); prioridad sobre pmt_overrides")
+    parser.add_argument("--operators", default="", metavar="OPS",
+                        help="generar solo estos operadores (p. ej. LOR,SOR,ORU) para "
+                             "ampliar versiones ya generadas; se fusionan despues "
+                             "con pmt.append_raw")
     parser.add_argument("--version", action="append", default=[], dest="versions",
                         metavar="ID",
                         help="procesar esta version de versions.json (repetible)")
@@ -797,7 +803,8 @@ def main(argv=None) -> int:
                                      budget_s=args.project_budget,
                                      max_mutants=args.max_mutants,
                                      smoke=args.smoke, version=version,
-                                     probe_mutants=args.probe_mutants)
+                                     probe_mutants=args.probe_mutants,
+                                     operators=args.operators)
         except Exception as exc:  # noqa: BLE001 - el batch debe continuar
             result = ProjectResult(project=name,
                                    version=version["id"] if version else "1",

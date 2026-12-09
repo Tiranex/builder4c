@@ -1,5 +1,5 @@
 {
-  "_comment": "Dependencias con utils/git-sync-deps (DEPS de cada commit). Cada test ctest es un binario gtest y se expande en sus casos (test_expansion=gtest). Se mutan pases de source/opt presentes en las cinco versiones, entre ellos los de los bugs de Defects4C (ccp_pass, folding_rules, value_number_table, upgrade_memory_model, register_pressure). Con Python >= 3.11 y GCC 13: utils/update_build_version.py de las versiones antiguas abre con modo 'rU' (eliminado) y se cambia a 'r' antes de configurar (script de build, no codigo mutado); el googletest incluido compila con -Werror y GCC 13 avisa de maybe-uninitialized en gtest-death-test.cc, que se deja como aviso (-Wno-error=maybe-uninitialized).",
+  "_comment": "Dependencias con utils/git-sync-deps (DEPS de cada commit). Cada test ctest es un binario gtest y se expande en sus casos (test_expansion=gtest). Se mutan pases de source/opt presentes en las cinco versiones, entre ellos los de los bugs de Defects4C (ccp_pass, folding_rules, value_number_table, upgrade_memory_model, register_pressure). Con Python >= 3.11 y GCC 13: utils/update_build_version.py de las versiones antiguas abre con modo 'rU' (eliminado) y se cambia a 'r' antes de configurar (script de build, no codigo mutado); el googletest incluido compila con -Werror y GCC 13 avisa de maybe-uninitialized en gtest-death-test.cc, que se deja como aviso (-Wno-error=maybe-uninitialized). Con GCC 15 el googletest de las versiones antiguas usa uintptr_t sin incluir <cstdint>: se fuerza con -include cstdint (no cambia el codigo fuente).",
   "pre_configure": [
     "python3 utils/git-sync-deps",
     "sed -i \"s/mode='rU'/mode='r'/\" utils/update_build_version.py"
@@ -9,7 +9,7 @@
     "-DSPIRV_WERROR=OFF",
     "-DSPIRV_BUILD_FUZZER=OFF"
   ],
-  "cxx_flags": "-Wno-error=maybe-uninitialized",
+  "cxx_flags": "-Wno-error=maybe-uninitialized -include cstdint",
   "sources": [
     "source/opt/ccp_pass.cpp",
     "source/opt/value_number_table.cpp",

@@ -56,7 +56,7 @@ RESULT_COLUMNS = [
     "MutSrcLineNo", "Before", "After", "BeforePMT", "AfterPMT", "Body",
     "MatchingIdx",
 ]
-OPERATORS = {"ROR", "AOR", "COR", "LVR", "STD"}
+OPERATORS = {"ROR", "AOR", "COR", "LVR", "STD", "LOR", "SOR", "ORU"}
 CPP_EXTS = [".cpp", ".cc", ".cxx", ".c", ".hpp", ".hh", ".h"]
 
 

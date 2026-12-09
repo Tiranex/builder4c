@@ -16,6 +16,14 @@ Operadores implementados (mismos nombres que en mutants.log de Major):
   STD  borrado de sentencias completas de una linea: llamadas (<CALL>),
        asignaciones (<ASSIGN>) e incrementos/decrementos (<INC>/<DEC>)
        -> <NO-OP>
+  LOR  operadores de bits binarios & | ^ -> los otros dos
+  SOR  desplazamientos << <-> >> (Major tambien usa >>>, que no existe en C)
+  ORU  operadores unarios - ~ + -> los otros dos (-x -> +x/~x). Un literal
+       negativo (-1) no lleva ORU: es un literal (LVR), como en Major.
+       Las asignaciones compuestas (&=, <<=, +=) no se mutan, como en Major.
+
+Variantes comprobadas ejecutando Major 3.0.1 con su all.mml (sin EVR, que el
+dataset Java de referencia no tiene).
 
 Los mutantes se generan de forma puramente textual dentro de cuerpos de
 funcion; el runner los filtra despues compilando cada uno (los que no
@@ -47,8 +55,20 @@ COR_REPLACEMENTS = {
     "||": ["!=", "LHS", "RHS", "TRUE"],
 }
 
+LOR_OPS = ["&", "|", "^"]
+SOR_OPS = ["<<", ">>"]
+ORU_OPS = ["-", "~", "+"]
+
 RELATIONAL = set(ROR_REPLACEMENTS)
 LOGICAL = set(COR_REPLACEMENTS)
+# limites de operando de LOR/SOR segun la precedencia de C: el operando
+# abarca los operadores que ligan mas fuerte y se corta en los demas
+_LOR_STOP = {
+    "&": LOGICAL | {"&", "^", "|"},
+    "^": LOGICAL | {"^", "|"},
+    "|": LOGICAL | {"|"},
+}
+_SOR_STOP = RELATIONAL | LOGICAL | {"<<", ">>", "&", "^", "|"}
 ASSIGN_OPS = {"=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="}
 _BOUNDARY = {";", ",", "{", "}", "?", ":", "return", "case", "throw"}
 
@@ -77,7 +97,7 @@ _STD_FORBIDDEN = re.compile(r"\b(return|if|else|for|while|do|switch|case|break|"
 
 @dataclass(frozen=True)
 class CppMutant:
-    operator: str      # ROR/AOR/COR/LVR/STD
+    operator: str      # ROR/AOR/COR/LVR/STD/LOR/SOR/ORU
     from_desc: str
     to_desc: str
     class_name: str
@@ -175,6 +195,15 @@ def _is_unary_context(tokens: List[_Tok], idx: int) -> bool:
             or prev in AOR_OPS or prev in ("&&", "||", "<<", ">>"))
 
 
+def _is_reference_decl(tokens: List[_Tok], idx: int) -> bool:
+    """True si el '&' en idx es seguro un declarador de referencia y no un AND
+    binario: tras `const`/`auto`/`volatile` (no pueden ser operando) o antes
+    de `)`, `,`, `>` o `...` (tras un AND binario siempre va un operando)."""
+    prev = tokens[idx - 1].text if idx > 0 else ""
+    nxt = tokens[idx + 1].text if idx + 1 < len(tokens) else ""
+    return prev in ("const", "auto", "volatile") or nxt in (")", ",", ">", "...")
+
+
 def generate_file_mutants(text: str, class_name: str,
                           bool_literals: Tuple[str, str] = ("true", "false")
                           ) -> List[CppMutant]:
@@ -217,6 +246,7 @@ def generate_file_mutants(text: str, class_name: str,
             _gen_cor_condition(text, op_mask, code_tokens, func, class_name,
                                line_no, add)
             _gen_lvr(text, op_mask, code_tokens, func, class_name, line_no, add)
+            _gen_oru(text, op_mask, code_tokens, func, class_name, line_no, add)
             _gen_std(text, op_mask, code_tokens, func, class_name, line_no,
                      l_start, l_end, add)
     if tuple(bool_literals) != ("true", "false"):
@@ -255,6 +285,18 @@ def _gen_binary_ops(text, op_mask, tokens, func, class_name, line_no, add):
             stop = {"&&", "||"}
             table = COR_REPLACEMENTS[op]
             kind = "COR"
+        elif op in LOR_OPS:
+            if op == "&" and _is_unary_context(tokens, idx):
+                continue  # direccion de (&x), no AND de bits
+            if op == "&" and _is_reference_decl(tokens, idx):
+                continue  # referencia C++ (T const& x, f(T&)): no compilaria
+            stop = _LOR_STOP[op]
+            table = [o for o in LOR_OPS if o != op]
+            kind = "LOR"
+        elif op in SOR_OPS:
+            stop = _SOR_STOP
+            table = [o for o in SOR_OPS if o != op]
+            kind = "SOR"
         else:
             continue
         span = _operand_span(tokens, idx, stop)
@@ -430,6 +472,98 @@ def _gen_lvr(text, op_mask, tokens, func, class_name, line_no, add):
                               line_no, t, "0", tok.start, tok.end, "0"))
                 add(CppMutant("LVR", "POS", "NEG", class_name, sig,
                               line_no, t, "-" + t, tok.start, tok.end, "-" + t))
+
+
+_UNARY_PREFIX = {"-", "+", "~", "!", "*", "&", "++", "--"}
+
+
+def _skip_group(tokens: List[_Tok], i: int) -> int:
+    """Indice del cierre del parentesis/corchete que abre en i (o el ultimo
+    token si no cierra en la linea)."""
+    depth = 0
+    for j in range(i, len(tokens)):
+        t = tokens[j].text
+        if t in ("(", "["):
+            depth += 1
+        elif t in (")", "]"):
+            depth -= 1
+            if depth == 0:
+                return j
+    return len(tokens) - 1
+
+
+def _unary_operand_end(tokens: List[_Tok], i: int) -> Optional[int]:
+    """Ultimo token del operando de un operador unario cuyo operando empieza
+    en i: prefijos unarios anidados, cast `(T)x`, primario (identificador,
+    literal, `::`, parentesis) y sufijos (llamada, indice, `.`/`->` miembro,
+    `++`/`--`)."""
+    n = len(tokens)
+    while i < n and tokens[i].text in _UNARY_PREFIX:
+        i += 1
+    if i >= n:
+        return None
+    t = tokens[i].text
+    if t == "(":
+        j = _skip_group(tokens, i)
+        nxt = tokens[j + 1].text if j + 1 < n else ""
+        inner = [x.text for x in tokens[i + 1:j]]
+        looks_type = bool(inner) and all(
+            x in ("*", "&", "::", "<", ">", ",") or x[0].isalpha() or x[0] == "_"
+            for x in inner)
+        if looks_type and nxt and (nxt[0].isalnum() or nxt[0] in "_('\""
+                                   or nxt in _UNARY_PREFIX):
+            return _unary_operand_end(tokens, j + 1)   # cast: (int)x
+        end = j
+    elif t[0].isalnum() or t[0] in "_'\"" or t == "::":
+        end = i
+        while end + 2 < n and tokens[end + 1].text == "::":
+            end += 2
+    else:
+        return None
+    while end + 1 < n:
+        t = tokens[end + 1].text
+        if t in ("(", "["):
+            end = _skip_group(tokens, end + 1)
+        elif t in (".", "->") and end + 2 < n:
+            end += 2
+        elif t in ("++", "--"):
+            end += 1
+        else:
+            break
+    return end
+
+
+def _gen_oru(text, op_mask, tokens, func, class_name, line_no, add):
+    """ORU como Major: -x -> +x/~x, ~x -> +x/-x, +x -> -x/~x (solo cambia el
+    operador; Before/After con el operando). Un - o + solo es unario donde
+    AOR tambien lo considera unario: asi ningun mutante ORU repite uno de AOR
+    (`a & -b` ya lo muta AOR como binario)."""
+    sig = func.qualified_signature
+    for idx, tok in enumerate(tokens):
+        op = tok.text
+        if op not in ORU_OPS or op_mask[tok.start:tok.end] != op:
+            continue
+        if op == "~":
+            prev = tokens[idx - 1].text if idx > 0 else ""
+            if prev in (".", "->", "::"):
+                continue   # llamada al destructor: p->~T()
+        elif not _is_unary_context(tokens, idx):
+            continue
+        if idx + 1 >= len(tokens):
+            continue
+        nxt = tokens[idx + 1].text
+        if op != "~" and (nxt[0].isdigit() or nxt[0] == "."):
+            continue   # literal con signo (-1): es un literal, lo cubre LVR
+        end = _unary_operand_end(tokens, idx + 1)
+        if end is None:
+            continue
+        before = text[tok.start:tokens[end].end]
+        for repl in ORU_OPS:
+            if repl == op:
+                continue
+            after = repl + text[tok.end:tokens[end].end]
+            add(CppMutant("ORU", op, repl, class_name, sig, line_no, before,
+                          after, tok.start, tok.end, repl))
 
 
 def _gen_std(text, op_mask, tokens, func, class_name, line_no, l_start, l_end, add):

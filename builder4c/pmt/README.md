@@ -87,12 +87,17 @@ todas las columnas derivables coinciden al 100 %. Diferencias documentadas:
 - `major_format.py` — E/S de los ficheros en bruto (formato Major exacto)
 - `source_extract.py` — extraccion de metodos/funciones + tokenizador PMT
 - `dataset.py` / `build_dataset.py` — dataset final (19 columnas + test_map)
-- `cpp_mutator.py` — operadores ROR/AOR/COR/LVR/STD sobre C++ textual,
+- `cpp_mutator.py` — operadores ROR/AOR/COR/LVR/STD/LOR/SOR/ORU sobre C++ textual,
   con las variantes de Major: ROR (3 por operador; contra `NULL`/`nullptr`
   solo `== → FALSE` y `!= → TRUE`, como Major con referencias), AOR, COR (`&&`/`||` →
   `==`/`!=`, LHS, RHS, TRUE/FALSE, y condicion simple de `if`/`while` →
   TRUE/FALSE), LVR (`true`↔`false`, `0`→POS/NEG, POS→`0`/NEG, NEG→`0`/POS)
-  y STD (`<CALL>`, `<ASSIGN>`, `<INC>`, `<DEC>` → `<NO-OP>`). `Method` es
+  , STD (`<CALL>`, `<ASSIGN>`, `<INC>`, `<DEC>` → `<NO-OP>`), LOR (`&`, `|`,
+  `^` → los otros dos; no el `&` de direccion ni de referencia), SOR (`<<` ↔
+  `>>`) y ORU (`-x`, `~x`, `+x` → los otros dos; no sobre literales). Con
+  `--operators LOR,SOR,ORU` el runner genera solo esos operadores, y
+  `append_raw.py` fusiona ese raw con uno ya publicado de la misma version
+  (tests por nombre, mutantes numerados a continuacion). `Method` es
   `nombre(tipos)` con los tipos normalizados (`const struct x*`,
   `unsigned char`) y, en C++, la clase del metodo (`TrackerBase::isComplete()`)
 - `coverage_gcov.py` — matriz test↔linea con gcov (`collect_coverage`: binario

@@ -1,5 +1,5 @@
 {
-  "_comment": "Ampliacion 2026-09 (ver HANDOFF_ampliacion_3_proyectos.md). Commit fijado en project.json (49e2a3a6). Cada test ctest es un binario cmocka (utest_<x>) con varias funciones UTEST(): con test_expansion=cmocka cada funcion se ejecuta por separado con el shim LD_PRELOAD de la imagen (docker/cmocka_filter.c) + CMOCKA_TEST_FILTER, porque la cmocka 1.1.7 de Ubuntu no lee esa variable; el enlace test->funcion es directo (estrategia subtest).",
+  "_comment": "Ampliacion 2026-09 (ver HANDOFF_ampliacion_3_proyectos.md). Commit fijado en project.json (49e2a3a6). Cada test ctest es un binario cmocka (utest_<x>) con varias funciones UTEST(): con test_expansion=cmocka cada funcion se ejecuta por separado con el shim LD_PRELOAD de la imagen (docker/cmocka_filter.c) + CMOCKA_TEST_FILTER, porque la cmocka 1.1.7 de Ubuntu no lee esa variable; el enlace test->funcion es directo (estrategia subtest). GCC >= 14 convierte -Wincompatible-pointer-types en error y los tests (cmocka _assert_string_equal con punteros a struct) dejan de compilar: se deja como aviso, igual que en GCC 13 (no cambia el codigo).",
   "cmake_flags": [
     "-DENABLE_BUILD_TESTS=ON",
     "-DENABLE_VALGRIND_TESTS=OFF"
@@ -23,6 +23,7 @@
     "src/plugins_exts/nacm.c",
     "src/plugins_exts/yangdata.c"
   ],
+  "c_flags": "-Wno-error=incompatible-pointer-types",
   "bool_literals": ["1", "0"],
   "test_expansion": "cmocka",
   "exclude_tests": "_valgrind$",

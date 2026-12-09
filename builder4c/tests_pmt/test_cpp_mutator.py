@@ -1,6 +1,7 @@
 """Variantes de los operadores de Major en el mutador C/C++ (pmt.cpp_mutator):
-LVR con POS/NEG, COR sobre condiciones simples, STD de ++/-- y Before/After
-con el espaciado del fuente.
+LVR con POS/NEG, COR sobre condiciones simples, STD de ++/--, LOR/SOR/ORU
+(variantes comprobadas con Major 3.0.1) y Before/After con el espaciado del
+fuente.
 
     python3 -m unittest discover -s tests_pmt -v
 """
@@ -61,6 +62,64 @@ int f(int a) {
         # 'a - 1' es una resta: el 1 es POS, no NEG
         self.assertEqual(mutants_on(self.SRC, 9, "LVR"),
                          [("POS", "0", "1", "0"), ("POS", "NEG", "1", "-1")])
+
+
+class BitwiseShiftUnary(unittest.TestCase):
+    """LOR, SOR y ORU con las mismas variantes que genera Major (all.mml)."""
+    SRC = """\
+int f(int a, int b, unsigned m, int *p) {
+    int x = a & b;
+    int y = (a << 2) | (b >> 1);
+    int z = a ^ b & m;
+    int *q = &a;
+    int w = -a + -(b + 1) - 1;
+    int v = ~m;
+    x &= b; x <<= 1;
+    return x == y & z;
+}
+"""
+
+    def test_lor_replaces_with_the_other_two(self):
+        self.assertEqual(mutants_on(self.SRC, 2, "LOR"),
+                         [("&", "|", "a & b", "a | b"), ("&", "^", "a & b", "a ^ b")])
+
+    def test_lor_operands_follow_c_precedence(self):
+        self.assertEqual(mutants_on(self.SRC, 3, "LOR"),
+                         [("|", "&", "(a << 2) | (b >> 1)", "(a << 2) & (b >> 1)"),
+                          ("|", "^", "(a << 2) | (b >> 1)", "(a << 2) ^ (b >> 1)")])
+        self.assertIn(("^", "&", "a ^ b & m", "a & b & m"), mutants_on(self.SRC, 4, "LOR"))
+        self.assertIn(("&", "|", "b & m", "b | m"), mutants_on(self.SRC, 4, "LOR"))
+        self.assertIn(("&", "|", "x == y & z", "x == y | z"), mutants_on(self.SRC, 9, "LOR"))
+
+    def test_address_of_and_compound_assignment_are_not_mutated(self):
+        self.assertEqual(mutants_on(self.SRC, 5, "LOR"), [])
+        self.assertEqual(mutants_on(self.SRC, 8, "LOR"), [])
+        self.assertEqual(mutants_on(self.SRC, 8, "SOR"), [])
+
+    def test_reference_declarators_are_not_lor(self):
+        src = ("void g(int a, int b) {\n    auto const& r = v;\n    f(static_cast<T&>(x), a & b);\n"
+               "    for (auto& e : xs) h(e);\n}\n")
+        self.assertEqual([(m.line, m.before) for m in generate_file_mutants(src, "src.x")
+                          if m.operator == "LOR"], [(3, "a & b"), (3, "a & b")])
+
+    def test_sor_swaps_shifts(self):
+        self.assertEqual(mutants_on(self.SRC, 3, "SOR"),
+                         [("<<", ">>", "a << 2", "a >> 2"), (">>", "<<", "b >> 1", "b << 1")])
+
+    def test_oru_variants_and_operand(self):
+        self.assertEqual(mutants_on(self.SRC, 6, "ORU"),
+                         [("-", "~", "-a", "~a"), ("-", "+", "-a", "+a"),
+                          ("-", "~", "-(b + 1)", "~(b + 1)"), ("-", "+", "-(b + 1)", "+(b + 1)")])
+        self.assertEqual(mutants_on(self.SRC, 7, "ORU"),
+                         [("~", "-", "~m", "-m"), ("~", "+", "~m", "+m")])
+        mut = [m for m in generate_file_mutants(self.SRC, "src.x")
+               if m.line == 7 and m.operator == "ORU"][0]
+        self.assertIn("int v = -m;", apply_mutant(self.SRC, mut))
+
+    def test_oru_skips_literals_binary_minus_and_destructors(self):
+        src = "int g(int a, T *o) {\n    int u = -1;\n    o->~T();\n    return a & -a;\n}\n"
+        self.assertEqual([m for m in generate_file_mutants(src, "src.x")
+                          if m.operator == "ORU"], [])
 
 
 class ConditionalOperatorReplacement(unittest.TestCase):
