@@ -193,6 +193,14 @@ en Python 3.11); libyang con `-Wno-error=incompatible-pointer-types` (sus tests
 cmocka pasan punteros de tipos incompatibles, que GCC ≥ 14 trata como error
 y antes era un aviso).
 
+Desde GCC 15, libstdc++ activa sus aserciones (`_GLIBCXX_ASSERTIONS`) en los
+builds sin optimización, como los Debug del dataset: un acceso fuera de rango
+a un `std::vector` o la desreferencia de un `unique_ptr` vacío abortan el
+proceso en lugar de ser comportamiento indefinido silencioso. En los
+proyectos C++ (Catch2, cppcheck, fmt y SPIRV-Tools) un mutante que provoca
+uno de esos accesos muere como `EXC`, y un test con uno de esos fallos en el
+código original es rojo (§5, SPIRV-Tools 1 y 3).
+
 ## 2. Generación de mutantes
 
 1. **Candidatos**: los operadores se aplican a todas las expresiones y
@@ -441,14 +449,18 @@ contando la ejecución añadida); 667 h de cómputo en total (detalle en
   `test_dominator_analysis` (que no cubre ningún fichero mutado en ninguna
   versión) quedaron sin medir con GCC 15; con GCC 13 se midieron todos y
   ninguno de ellos cubría un mutante que no cubrieran los demás.
-- **SPIRV-Tools 1 y 3, 29 tests de bucles sin cobertura con GCC 15**: 26
-  casos de `FusionLegalTest` y otros 3 de `test_opt_loops` se ejecutan en la
-  medición pero su cobertura de los ficheros mutados sale vacía (con GCC 13
-  cubrían 27 líneas de `constants.cpp`), así que no figuran en esas dos
-  versiones. Cubrían 167 mutantes de cada versión y mataban 37, pero todos
-  esos los mata también otro test: ningún `Status` cambia, solo faltan esos
-  tests en `Tests`/`KillingTests`/`PassingTests` de esas filas. En SPIRV-Tools
-  6, 8 y 11 los mismos tests cubren lo mismo que con GCC 13.
+- **SPIRV-Tools 1 y 3, 29 tests de bucles fuera del dataset**: 26 casos de
+  `FusionLegalTest` y 3 de `FusionPassTest` desreferencian un `unique_ptr`
+  vacío en el código de SPIRV-Tools de esas versiones. Con GCC 15 la
+  aserción de libstdc++ (ver «Compilación con GCC 15») los aborta sin mutar
+  nada, así que son tests rojos y quedan fuera como cualquier test que falla
+  en la línea base (comprobado ejecutando los 29 en el build de cobertura
+  de SPIRV-Tools 1: los 29 abortan). Como un proceso abortado no escribe su
+  cobertura, el descarte se produjo en la medición de cobertura, sin aviso;
+  la herramienta avisa ahora de todo test que termina mal durante la
+  medición. Con GCC 13 pasaban y cubrían 167 mutantes de cada versión
+  (mataban 37, pero todos los mata también otro test, así que ningún
+  `Status` cambia). En SPIRV-Tools 6, 8 y 11 el fallo ya está corregido.
 - **Sin tipos**: los operadores son textuales; un mutante que no compila se
   descarta, pero algunos mutantes válidos pueden ser equivalentes o
   semánticamente extraños (p. ej. `POS → NEG` sobre un `unsigned`).
@@ -520,7 +532,10 @@ mutantes), que se sustituyó entera:
   tiempos. Tests: aws-c-common_1 pierde 2 (`test_memtrace_stacks` y
   `test_stack_trace_decoding`, rojos en la línea base con GCC 15), fmt 10,
   13 y 14 ganan 1 (`StrongEnum`, que ahora cubre código mutado) y SPIRV-Tools
-  1 y 3 pierden 29 (§5).
+  1 y 3 pierden 29, que con GCC 15 abortan sin mutar (§5). Por lo demás,
+  los tests que cubren cada mutante solo cambian en los que tocan de paso
+  `hash_table`/`array_list` de aws-c-common (asignadores con hilos, trazas de
+  memoria, logging), cuya cobertura varía de una ejecución a otra.
 - Límite de tiempo corregido en aws-c-common 3 y 5 (§4, punto 8): 54 y 58
   mutantes que solo mataba `rw_lock_is_actually_rw_lock_test` por un límite
   de 6 s pasan a SURVIVED.

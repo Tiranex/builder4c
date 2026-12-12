@@ -139,8 +139,13 @@ def collect_coverage_json(root: Path,
             os.remove(gcda)
         cmd = run_cmd_for(test)
         try:
-            subprocess.run(cmd if shell else cmd.split(), shell=shell,
-                           cwd=root, timeout=timeout_s, capture_output=True)
+            proc = subprocess.run(cmd if shell else cmd.split(), shell=shell,
+                                  cwd=root, timeout=timeout_s, capture_output=True)
+            if proc.returncode != 0:
+                # un test que muere por una senal no escribe sus .gcda: su
+                # cobertura sale vacia y el test queda fuera sin otro aviso
+                logger.warning("test con codigo %d durante la cobertura: %s",
+                               proc.returncode, test)
         except subprocess.TimeoutExpired:
             logger.warning("timeout ejecutando %s durante la cobertura", test)
 

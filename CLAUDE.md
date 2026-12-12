@@ -339,8 +339,12 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       tests (22.856 con código); LOR 3.961, SOR 547, ORU 397; las 39 verify
       OK, reejecución 1.931/1.959 evaluables, todos reproducen. GCC 13 vs 15
       con los operadores antiguos: 430 cambios de `Status` de ~152K; SPIRV 1
-      y 3 pierden 29 tests de bucles (cobertura vacía con GCC 15, ningún
-      `Status` afectado). Montado en local en `dataset_v6_build/` →
+      y 3 pierden 29 tests de bucles: GCC 15 activa `_GLIBCXX_ASSERTIONS`
+      en builds sin optimización y abortan sin mutar (`unique_ptr` vacío en
+      el propio SPIRV; diagnosticado reconstruyendo SPIRV 1 en el servidor),
+      así que son tests rojos; un proceso abortado no escribe `.gcda` y el
+      descarte fue silencioso: `coverage_gcov` avisa ahora del código de
+      salida ≠ 0 en la cobertura. Ningún `Status` afectado. Montado en local en `dataset_v6_build/` →
       `dataset_versions/`; el anterior queda en
       `dataset_versions_2026-12-08.zip`.
 
