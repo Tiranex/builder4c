@@ -29,6 +29,9 @@ builder4c/out_run*/
 builder4c/out_run*.log
 builder4c/out_smoke*/
 builder4c/out_smoke*.log
+builder4c/out_v*/
+builder4c/out_ver*/
+builder4c/out_ver*.log
 builder4c/demo/out/
 *.mutation_workdir/
 mutants_out/

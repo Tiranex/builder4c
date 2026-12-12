@@ -5,13 +5,14 @@ Este repositorio contiene:
 - **`dataset_versions/`** (generado, excluido de git) — el dataset de
   mutantes de 39 versiones de ocho proyectos C/C++ reales (libyang,
   aws-c-common, Catch2, cppcheck, fmt, SPIRV-Tools, libevent y nng;
-  225.569 mutantes;
+  230.553 mutantes;
   escenarios cross-project y cross-version), documentado en
   [`DATASET.md`](DATASET.md), con exactamente el mismo esquema (19 columnas) que los datasets PMT generados en
   Java con la herramienta [Major](https://mutation-testing.org/), más su
   `test_map` y un reporte por versión.
 - **`builder4c/pmt/`** — el pipeline que lo genera (Python 3, solo librería
-  estándar): un "Major para C++" que genera mutantes (ROR, AOR, COR, LVR, STD),
+  estándar): un "Major para C++" que genera mutantes (ROR, AOR, COR, LVR, STD, LOR,
+  SOR, ORU),
   los compila, mide cobertura real por test con gcov, ejecuta solo los tests
   que cubren la línea mutada y emite los ficheros raw de Major
   (`mutants.log`, `testMap.csv`, `covMap.csv`, `killMap.csv`, ...), de los que
@@ -30,7 +31,7 @@ Este repositorio contiene:
 El dataset de versiones (`dataset_versions/`, 39 versiones de ocho
 proyectos) se genera en un Linux sin Docker ni permisos de
 administrador con los scripts de `builder4c/native/`, y se documenta en
-[`DATASET.md`](DATASET.md). Requisitos: Ubuntu 24.04 con `build-essential
+[`DATASET.md`](DATASET.md). Requisitos: Ubuntu 24.04 o 26.04 (el dataset actual, con GCC 15.2) con `build-essential
 cmake ninja-build git python3 pkg-config libssl-dev zlib1g-dev`; las
 dependencias que faltan (cmocka, pcre2 y los shims) las compila
 `build_deps.sh` en `~/pmt/deps`. Sin dependencias Python.
@@ -100,11 +101,11 @@ en cppcheck y SPIRV-Tools); 4 tests en paralelo por mutante (12 en
 libevent y nng). Los tests con puertos fijos (nng, `port_isolation`) se
 ejecutan cada uno en su franja de puertos (`pmt/port_slots.py`) para que
 las tandas paralelas no choquen. En un servidor de 64 hilos, las 29
-primeras versiones tardaron ~29 h de reloj en 22 tandas, más ~21 h para
-relanzar las cuatro que agotaron un tope anterior y ~33 h para regenerar
-cppcheck con 13 ficheros; libevent y nng, ~40 h y ~24 h en 5 tandas cada uno
-(639 h de cómputo en total; detalle en `dataset_versions/report.md` y en
-`DATASET.md`).
+versiones de los seis primeros proyectos tardaron ~38 h de reloj en 23
+tandas; libevent y nng, ~40 h y ~24 h en 5 tandas cada uno, más una
+ejecución aparte de los operadores LOR, SOR y ORU (`--operators`) cuyos
+mutantes se añaden al raw con `pmt.append_raw` (667 h de cómputo en total;
+detalle en `dataset_versions/report.md` y en `DATASET.md`).
 
 También se puede usar Docker (`builder4c/docker/run_batch.sh --only <p>
 --all-versions`, ver [`builder4c/GUIA_UBUNTU.md`](builder4c/GUIA_UBUNTU.md)

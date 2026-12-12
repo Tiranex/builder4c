@@ -8,17 +8,17 @@ columnas, y `_test_map.csv`). Recoge las decisiones tomadas para generarlo y
 todas las diferencias con el dataset Java, para poder interpretar resultados
 obtenidos con él.
 
-**Total: 39 versiones de 8 proyectos, 225.569 mutantes (141.057 KILLED /
-84.512 SURVIVED) y 22.938 tests, todos enlazados a su fichero de test y
-22.913 con su código** (los 25 restantes, en §5). Las 39 versiones pasan la
+**Total: 39 versiones de 8 proyectos, 230.553 mutantes (144.499 KILLED /
+86.054 SURVIVED) y 22.881 tests, todos enlazados a su fichero de test y
+22.856 con su código** (los 25 restantes, en §5). Las 39 versiones pasan la
 verificación estática y en la reejecución todos los mutantes evaluados
 reproducen su resultado (`dataset_versions/verification.md`); ninguna es
 parcial.
 
-Operadores: COR 62.733 (22.761 sobre la condición simple de un `if`/`while`
+Operadores: COR 62.725 (22.754 sobre la condición simple de un `if`/`while`
 y 10.578 que sustituyen una condición compuesta entera, `&& → FALSE` y
-`|| → TRUE`), ROR 58.736, LVR 45.834, STD 42.667, AOR 15.599. Tipos de
-muerte: FAIL 104.894, EXC 27.514, TIME 8.649.
+`|| → TRUE`), ROR 58.731, LVR 45.919, STD 42.655, AOR 15.618, LOR 3.961,
+SOR 547 y ORU 397. Tipos de muerte: FAIL 107.683, EXC 27.981, TIME 8.835.
 
 ## 1. Versiones y commits
 
@@ -31,46 +31,46 @@ en una posterior); los ocho proyectos permiten además el escenario
 
 | Proyecto | Versión | Qué es | Fecha | Commit | Ficheros mutados | Candidatos | No compilan | Fuera de presupuesto | Mutantes | KILLED | SURVIVED | Tests |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CESNET/libyang (C) | `libyang_8` | Defects4C bug 8 | 2021-05-25 | `350a6bf69e03` | 17 | 5.992 | 585 | 5 | 5.402 | 3.481 | 1.921 | 363 |
-| CESNET/libyang (C) | `libyang_10` | Defects4C bug 10 | 2022-01-24 | `f128972045a5` | 17 | 7.008 | 732 | 5 | 6.271 | 3.998 | 2.273 | 403 |
-| CESNET/libyang (C) | `libyang_13` | Defects4C bug 13 | 2022-05-10 | `140ede9c075c` | 17 | 7.138 | 762 | 5 | 6.371 | 4.088 | 2.283 | 412 |
-| CESNET/libyang (C) | `libyang_15` | Defects4C bug 15 | 2022-12-20 | `ea0f96cf45de` | 17 | 7.225 | 765 | 5 | 6.455 | 4.156 | 2.299 | 412 |
-| awslabs/aws-c-common (C) | `aws-c-common_1` | v0.9.0 | 2023-07-18 | `5c736d5c39a7` | 14 | 6.202 | 1.982 | 0 | 4.220 | 2.630 | 1.590 | 428 |
-| awslabs/aws-c-common (C) | `aws-c-common_2` | v0.10.0 | 2024-10-23 | `f41b772f0de9` | 15 | 6.390 | 2.321 | 0 | 4.069 | 2.548 | 1.521 | 448 |
-| awslabs/aws-c-common (C) | `aws-c-common_3` | v0.12.0 | 2025-03-13 | `7fb0071ab881` | 15 | 6.402 | 2.321 | 0 | 4.081 | 2.551 | 1.530 | 451 |
-| awslabs/aws-c-common (C) | `aws-c-common_4` | `main` del 2025-10-28 | 2025-10-28 | `192ab0d6ce3b` | 15 | 6.429 | 2.333 | 0 | 4.096 | 2.557 | 1.539 | 463 |
-| awslabs/aws-c-common (C) | `aws-c-common_5` | v1.0.0 | 2026-08-25 | `3d274e1af954` | 15 | 7.031 | 2.398 | 0 | 4.633 | 2.880 | 1.753 | 498 |
-| catchorg/Catch2 (C++) | `Catch2_1` | v3.1.0 | 2022-07-17 | `97c48e0c343d` | 17 | 2.476 | 611 | 27 | 1.838 | 1.112 | 726 | 432 |
-| catchorg/Catch2 (C++) | `Catch2_2` | v3.4.0 | 2023-07-13 | `6e79e682b726` | 17 | 2.464 | 617 | 0 | 1.847 | 1.137 | 710 | 467 |
-| catchorg/Catch2 (C++) | `Catch2_3` | v3.7.0 | 2024-08-14 | `31588bb4f56b` | 18 | 2.795 | 710 | 1 | 2.084 | 1.263 | 821 | 537 |
-| catchorg/Catch2 (C++) | `Catch2_4` | v3.10.0 | 2025-08-25 | `25319fd3047c` | 18 | 2.825 | 710 | 0 | 2.115 | 1.283 | 832 | 550 |
-| catchorg/Catch2 (C++) | `Catch2_5` | `devel` del 2026-09-14 | 2026-09-14 | `02f8b5593a15` | 18 | 3.091 | 757 | 8 | 2.326 | 1.419 | 907 | 597 |
-| danmar/cppcheck (C++) | `cppcheck_16` | Defects4C bug 16 | 2019-12-11 | `6f2879a59b2c` | 13 | 20.508 | 7.328 | 0 | 13.180 | 8.692 | 4.488 | 929 |
-| danmar/cppcheck (C++) | `cppcheck_20` | Defects4C bug 20 | 2020-12-27 | `f1169bf2b43f` | 13 | 21.672 | 7.766 | 0 | 13.906 | 9.126 | 4.780 | 962 |
-| danmar/cppcheck (C++) | `cppcheck_24` | Defects4C bug 24 | 2021-07-30 | `6a81b4c17c87` | 13 | 22.872 | 8.210 | 0 | 14.662 | 9.522 | 5.140 | 992 |
-| danmar/cppcheck (C++) | `cppcheck_28` | Defects4C bug 28 | 2022-04-05 | `c4dcfef38564` | 13 | 23.842 | 8.473 | 0 | 15.369 | 9.957 | 5.412 | 1.039 |
-| danmar/cppcheck (C++) | `cppcheck_31` | Defects4C bug 31 | 2022-11-10 | `caa6ff7c2a6e` | 13 | 25.140 | 8.724 | 0 | 16.416 | 10.726 | 5.690 | 1.075 |
-| fmtlib/fmt (C++) | `fmt_4` | Defects4C bug 4 | 2019-02-26 | `287eaab3b277` | 2 | 749 | 185 | 0 | 564 | 448 | 116 | 114 |
-| fmtlib/fmt (C++) | `fmt_7` | Defects4C bug 7 | 2019-12-22 | `e6b37b4aff1a` | 3 | 2.487 | 521 | 0 | 1.966 | 1.541 | 425 | 182 |
-| fmtlib/fmt (C++) | `fmt_10` | Defects4C bug 10 | 2020-08-03 | `279d698e1b37` | 3 | 2.559 | 510 | 0 | 2.049 | 1.608 | 441 | 258 |
-| fmtlib/fmt (C++) | `fmt_13` | Defects4C bug 13 | 2022-02-17 | `6a1346405949` | 3 | 3.349 | 806 | 0 | 2.543 | 1.756 | 787 | 286 |
-| fmtlib/fmt (C++) | `fmt_14` | Defects4C bug 14 | 2022-10-16 | `cd7202e03996` | 3 | 1.692 | 522 | 0 | 1.170 | 683 | 487 | 288 |
-| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_1` | Defects4C bug 1 | 2019-10-18 | `6a9be627c760` | 10 | 5.315 | 2.208 | 0 | 3.107 | 2.034 | 1.073 | 1.345 |
-| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_3` | Defects4C bug 3 | 2019-11-19 | `0391d0823ebf` | 10 | 5.350 | 2.226 | 0 | 3.124 | 2.042 | 1.082 | 1.363 |
-| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_6` | Defects4C bug 6 | 2020-08-13 | `948577c5df3a` | 10 | 5.537 | 2.332 | 0 | 3.205 | 2.084 | 1.121 | 1.408 |
-| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_8` | Defects4C bug 8 | 2022-02-11 | `0ad83f9139da` | 10 | 5.704 | 2.411 | 0 | 3.293 | 2.136 | 1.157 | 1.430 |
-| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_11` | Defects4C bug 11 | 2022-08-10 | `0a43a84e0224` | 10 | 6.069 | 2.587 | 0 | 3.482 | 2.240 | 1.242 | 1.491 |
-| libevent/libevent (C) | `libevent_1` | `release-2.1.10-stable` | 2019-05-26 | `64a25bcdf54a` | 8 | 8.872 | 1.311 | 0 | 7.561 | 3.918 | 3.643 | 144 |
-| libevent/libevent (C) | `libevent_2` | `release-2.1.12-stable` | 2020-07-05 | `5df3037d1055` | 8 | 8.943 | 1.311 | 0 | 7.632 | 4.025 | 3.607 | 147 |
-| libevent/libevent (C) | `libevent_3` | `release-2.2.1-alpha` | 2023-05-21 | `fe9dc8f614db` | 8 | 10.224 | 1.489 | 0 | 8.735 | 4.567 | 4.168 | 178 |
-| libevent/libevent (C) | `libevent_4` | `master` del 2025-02-03 | 2025-02-03 | `112421c8fa48` | 8 | 10.449 | 1.494 | 0 | 8.955 | 4.713 | 4.242 | 187 |
-| libevent/libevent (C) | `libevent_5` | `master` del 2026-08-29 | 2026-08-29 | `d82464a277d0` | 8 | 10.538 | 1.509 | 0 | 9.029 | 4.767 | 4.262 | 192 |
-| nanomsg/nng (C) | `nng_1` | v1.4.0 | 2021-02-07 | `d020adda8f03` | 22 | 7.683 | 1.865 | 0 | 5.818 | 3.779 | 2.039 | 428 |
-| nanomsg/nng (C) | `nng_2` | v1.6.0 | 2023-11-26 | `a6de76c0b1e0` | 22 | 7.751 | 1.884 | 1 | 5.866 | 3.836 | 2.030 | 474 |
-| nanomsg/nng (C) | `nng_3` | v1.8.0 | 2024-04-21 | `29b73962b939` | 22 | 7.861 | 1.903 | 0 | 5.958 | 3.852 | 2.106 | 513 |
-| nanomsg/nng (C) | `nng_4` | v1.10.0 | 2025-01-04 | `82b891248a2a` | 22 | 7.980 | 1.905 | 0 | 6.075 | 3.941 | 2.134 | 524 |
-| nanomsg/nng (C) | `nng_5` | v1.12.4 | 2026-08-30 | `d504cf08ae8c` | 22 | 8.001 | 1.905 | 0 | 6.096 | 3.961 | 2.135 | 528 |
-| **Total** | | | | | | **314.615** | **88.989** | **57** | **225.569** | **141.057** | **84.512** | **22.938** |
+| CESNET/libyang (C) | `libyang_8` | Defects4C bug 8 | 2021-05-25 | `350a6bf69e03` | 17 | 6.247 | 649 | 5 | 5.593 | 3.620 | 1.973 | 363 |
+| CESNET/libyang (C) | `libyang_10` | Defects4C bug 10 | 2022-01-24 | `f128972045a5` | 17 | 7.284 | 800 | 5 | 6.479 | 4.154 | 2.325 | 403 |
+| CESNET/libyang (C) | `libyang_13` | Defects4C bug 13 | 2022-05-10 | `140ede9c075c` | 17 | 7.420 | 832 | 6 | 6.582 | 4.241 | 2.341 | 412 |
+| CESNET/libyang (C) | `libyang_15` | Defects4C bug 15 | 2022-12-20 | `ea0f96cf45de` | 17 | 7.518 | 833 | 6 | 6.679 | 4.321 | 2.358 | 412 |
+| awslabs/aws-c-common (C) | `aws-c-common_1` | v0.9.0 | 2023-07-18 | `5c736d5c39a7` | 14 | 6.308 | 1.992 | 0 | 4.316 | 2.701 | 1.615 | 426 |
+| awslabs/aws-c-common (C) | `aws-c-common_2` | v0.10.0 | 2024-10-23 | `f41b772f0de9` | 15 | 6.495 | 2.332 | 0 | 4.163 | 2.622 | 1.541 | 448 |
+| awslabs/aws-c-common (C) | `aws-c-common_3` | v0.12.0 | 2025-03-13 | `7fb0071ab881` | 15 | 6.507 | 2.332 | 0 | 4.175 | 2.627 | 1.548 | 451 |
+| awslabs/aws-c-common (C) | `aws-c-common_4` | `main` del 2025-10-28 | 2025-10-28 | `192ab0d6ce3b` | 15 | 6.537 | 2.344 | 0 | 4.193 | 2.636 | 1.557 | 463 |
+| awslabs/aws-c-common (C) | `aws-c-common_5` | v1.0.0 | 2026-08-25 | `3d274e1af954` | 15 | 7.182 | 2.409 | 0 | 4.773 | 2.990 | 1.783 | 498 |
+| catchorg/Catch2 (C++) | `Catch2_1` | v3.1.0 | 2022-07-17 | `97c48e0c343d` | 17 | 2.654 | 746 | 26 | 1.882 | 1.156 | 726 | 432 |
+| catchorg/Catch2 (C++) | `Catch2_2` | v3.4.0 | 2023-07-13 | `6e79e682b726` | 17 | 2.652 | 762 | 0 | 1.890 | 1.180 | 710 | 467 |
+| catchorg/Catch2 (C++) | `Catch2_3` | v3.7.0 | 2024-08-14 | `31588bb4f56b` | 18 | 2.992 | 867 | 3 | 2.122 | 1.299 | 823 | 537 |
+| catchorg/Catch2 (C++) | `Catch2_4` | v3.10.0 | 2025-08-25 | `25319fd3047c` | 18 | 3.019 | 864 | 0 | 2.155 | 1.321 | 834 | 550 |
+| catchorg/Catch2 (C++) | `Catch2_5` | `devel` del 2026-09-14 | 2026-09-14 | `02f8b5593a15` | 18 | 3.297 | 917 | 14 | 2.366 | 1.452 | 914 | 597 |
+| danmar/cppcheck (C++) | `cppcheck_16` | Defects4C bug 16 | 2019-12-11 | `6f2879a59b2c` | 13 | 20.864 | 7.613 | 0 | 13.251 | 8.731 | 4.520 | 929 |
+| danmar/cppcheck (C++) | `cppcheck_20` | Defects4C bug 20 | 2020-12-27 | `f1169bf2b43f` | 13 | 22.061 | 8.072 | 0 | 13.989 | 9.197 | 4.792 | 962 |
+| danmar/cppcheck (C++) | `cppcheck_24` | Defects4C bug 24 | 2021-07-30 | `6a81b4c17c87` | 13 | 23.252 | 8.550 | 0 | 14.702 | 9.551 | 5.151 | 992 |
+| danmar/cppcheck (C++) | `cppcheck_28` | Defects4C bug 28 | 2022-04-05 | `c4dcfef38564` | 13 | 24.237 | 8.828 | 0 | 15.409 | 9.988 | 5.421 | 1.039 |
+| danmar/cppcheck (C++) | `cppcheck_31` | Defects4C bug 31 | 2022-11-10 | `caa6ff7c2a6e` | 13 | 25.557 | 9.095 | 0 | 16.462 | 10.757 | 5.705 | 1.075 |
+| fmtlib/fmt (C++) | `fmt_4` | Defects4C bug 4 | 2019-02-26 | `287eaab3b277` | 2 | 806 | 199 | 0 | 607 | 488 | 119 | 114 |
+| fmtlib/fmt (C++) | `fmt_7` | Defects4C bug 7 | 2019-12-22 | `e6b37b4aff1a` | 3 | 2.626 | 554 | 0 | 2.072 | 1.639 | 433 | 182 |
+| fmtlib/fmt (C++) | `fmt_10` | Defects4C bug 10 | 2020-08-03 | `279d698e1b37` | 3 | 2.698 | 543 | 0 | 2.155 | 1.700 | 455 | 259 |
+| fmtlib/fmt (C++) | `fmt_13` | Defects4C bug 13 | 2022-02-17 | `6a1346405949` | 3 | 3.509 | 837 | 0 | 2.672 | 1.860 | 812 | 287 |
+| fmtlib/fmt (C++) | `fmt_14` | Defects4C bug 14 | 2022-10-16 | `cd7202e03996` | 3 | 1.787 | 538 | 0 | 1.249 | 731 | 518 | 289 |
+| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_1` | Defects4C bug 1 | 2019-10-18 | `6a9be627c760` | 10 | 5.383 | 2.252 | 0 | 3.131 | 2.059 | 1.072 | 1.316 |
+| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_3` | Defects4C bug 3 | 2019-11-19 | `0391d0823ebf` | 10 | 5.418 | 2.270 | 0 | 3.148 | 2.067 | 1.081 | 1.334 |
+| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_6` | Defects4C bug 6 | 2020-08-13 | `948577c5df3a` | 10 | 5.607 | 2.378 | 0 | 3.229 | 2.109 | 1.120 | 1.408 |
+| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_8` | Defects4C bug 8 | 2022-02-11 | `0ad83f9139da` | 10 | 5.774 | 2.457 | 0 | 3.317 | 2.159 | 1.158 | 1.430 |
+| KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_11` | Defects4C bug 11 | 2022-08-10 | `0a43a84e0224` | 10 | 6.139 | 2.633 | 0 | 3.506 | 2.264 | 1.242 | 1.491 |
+| libevent/libevent (C) | `libevent_1` | `release-2.1.10-stable` | 2019-05-26 | `64a25bcdf54a` | 8 | 9.238 | 1.351 | 0 | 7.887 | 4.086 | 3.801 | 144 |
+| libevent/libevent (C) | `libevent_2` | `release-2.1.12-stable` | 2020-07-05 | `5df3037d1055` | 8 | 9.327 | 1.357 | 0 | 7.970 | 4.195 | 3.775 | 147 |
+| libevent/libevent (C) | `libevent_3` | `release-2.2.1-alpha` | 2023-05-21 | `fe9dc8f614db` | 8 | 10.698 | 1.543 | 0 | 9.155 | 4.779 | 4.376 | 178 |
+| libevent/libevent (C) | `libevent_4` | `master` del 2025-02-03 | 2025-02-03 | `112421c8fa48` | 8 | 10.919 | 1.544 | 0 | 9.375 | 4.935 | 4.440 | 187 |
+| libevent/libevent (C) | `libevent_5` | `master` del 2026-08-29 | 2026-08-29 | `d82464a277d0` | 8 | 11.008 | 1.559 | 0 | 9.449 | 4.989 | 4.460 | 192 |
+| nanomsg/nng (C) | `nng_1` | v1.4.0 | 2021-02-07 | `d020adda8f03` | 22 | 7.805 | 1.865 | 0 | 5.940 | 3.882 | 2.058 | 428 |
+| nanomsg/nng (C) | `nng_2` | v1.6.0 | 2023-11-26 | `a6de76c0b1e0` | 22 | 7.879 | 1.884 | 1 | 5.994 | 3.941 | 2.053 | 474 |
+| nanomsg/nng (C) | `nng_3` | v1.8.0 | 2024-04-21 | `29b73962b939` | 22 | 7.990 | 1.903 | 0 | 6.087 | 3.958 | 2.129 | 513 |
+| nanomsg/nng (C) | `nng_4` | v1.10.0 | 2025-01-04 | `82b891248a2a` | 22 | 8.109 | 1.905 | 0 | 6.204 | 4.047 | 2.157 | 524 |
+| nanomsg/nng (C) | `nng_5` | v1.12.4 | 2026-08-30 | `d504cf08ae8c` | 22 | 8.130 | 1.905 | 0 | 6.225 | 4.067 | 2.158 | 528 |
+| **Total** | | | | | | **322.933** | **92.314** | **66** | **230.553** | **144.499** | **86.054** | **22.881** |
 
 `Candidatos` son los mutantes generados en líneas cubiertas;
 `Mutantes = Candidatos − No compilan − Fuera de presupuesto` (ver la
@@ -176,17 +176,22 @@ Aplicación en cada proyecto:
   (socket, aio, colas, dialer...), que ejecuta toda la suite, ni las
   plataformas, los transportes, TLS o las herramientas.
 
-### Compilación con GCC 13
+### Compilación con GCC 15
 
-Los commits antiguos necesitan ajustes de build (en
+Todas las versiones se compilan con GCC 15.2 y CMake 4.2 (Ubuntu 26.04). Los
+commits antiguos necesitan ajustes de build (en
 `versions.json`/`pmt_overrides.json`, que no tocan el código mutado):
 Catch2 v3.1.0 con `-include cstdint`; cppcheck 16, 20 y 24 sin el manejador
 de señales de la CLI (`-DNO_UNIX_SIGNAL_HANDLING`: dimensiona un array con
-`SIGSTKSZ`, que ya no es constante en glibc ≥ 2.34) y el 16 con
-`-include limits`; SPIRV-Tools con `-Wno-error=maybe-uninitialized` para el
-googletest que trae y, en las versiones antiguas, el modo `'rU'` de
-`utils/update_build_version.py` cambiado a `'r'` (eliminado en
-Python 3.11).
+`SIGSTKSZ`, que ya no es constante en glibc ≥ 2.34), el 16 con
+`-include limits` y el 24 con `-include cstdint` (`lib/token.h` usa
+`uint64_t` sin incluir su cabecera); SPIRV-Tools con
+`-Wno-error=maybe-uninitialized -include cstdint` para el googletest que trae
+(usa `uintptr_t` sin incluir `<cstdint>`) y, en las versiones antiguas, el
+modo `'rU'` de `utils/update_build_version.py` cambiado a `'r'` (eliminado
+en Python 3.11); libyang con `-Wno-error=incompatible-pointer-types` (sus tests
+cmocka pasan punteros de tipos incompatibles, que GCC ≥ 14 trata como error
+y antes era un aviso).
 
 ## 2. Generación de mutantes
 
@@ -207,9 +212,9 @@ Python 3.11).
    nng); los candidatos se procesan
    en un orden aleatorio fijo y, si se agotara, la versión quedaría marcada
    como parcial (`partial` en `meta.json`) y su verificación fallaría. En
-   este dataset **ninguna versión es parcial**: libyang 10 y 15 (con 12 h) y
-   SPIRV-Tools 8 y 11 (con 24 h) no terminaron en la primera pasada y se
-   relanzaron completas con el tope actual.
+   este dataset **ninguna versión es parcial** (en la generación del
+   2026-12-03, libyang 10 y 15 con 12 h y SPIRV-Tools 8 y 11 con 24 h no
+   terminaron y se relanzaron completas; de ahí los topes actuales).
 5. **Comparaciones con `NULL`**: Major muta `x == null` solo a `false` (y
    `x != null` a `true`), porque `<`, `<=`, `>`, `>=` no tipan con
    referencias. Al no resolver tipos, el generador aplica la misma regla
@@ -231,6 +236,9 @@ Operadores y variantes, con los mismos nombres y etiquetas que el
 | COR | condición simple de un `if`/`while` (`x`, `f(c)`, `p->ok`, también tras `!`) | `→ TRUE, FALSE` |
 | LVR | literales | `true ↔ false`; `0 → POS, NEG`; `POS → 0, NEG`; `NEG → 0, POS` |
 | STD | sentencias de una línea | `<CALL>`, `<ASSIGN>`, `<INC>`, `<DEC>` `→ <NO-OP>` |
+| LOR | `& \| ^` binarios (no el `&` de dirección ni el de referencia) | cada uno por los otros dos |
+| SOR | `<< >>` | `<< ↔ >>` |
+| ORU | `-x`, `~x`, `+x` unarios (no sobre literales: el signo de un literal es de LVR) | cada uno por los otros dos |
 
 Diferencias con Major:
 
@@ -247,7 +255,7 @@ Diferencias con Major:
 - `<DEC>` (borrado de `x--;`) no aparece en el dataset Java de referencia,
   que solo tiene incrementos; se etiqueta por simetría con `<INC>`.
 - `Before`/`After` son el texto exacto de la línea (mismo espaciado que
-  `Body`); en ROR/AOR solo cambia el operador.
+  `Body`); en ROR, AOR, LOR, SOR y ORU solo cambia el operador.
 
 ## 3. Equivalencias de formato con el dataset Java
 
@@ -366,12 +374,13 @@ Otros ficheros:
 6. **Dataset y verificación**: `pmt.build_dataset` construye los CSV y
    `pmt.verify_dataset` los comprueba en cada versión (ver
    `dataset_versions/verification.md`). La reejecución reaplica 20 mutantes
-   KILLED y 20 SURVIVED por versión (1.560 en total). Se pudieron evaluar
-   1.546 y todos reproducen su resultado. Los 14 restantes no se pueden
-   evaluar porque un test que los cubre ya fallaba sin mutar al
+   KILLED y 20 SURVIVED por versión, y en libevent y nng otros tantos de la
+   ejecución de los operadores añadidos (1.959 en total). Se pudieron
+   evaluar 1.931 y todos reproducen su resultado. Los 28 restantes no se
+   pueden evaluar porque un test que los cubre ya fallaba sin mutar al
    reejecutarlo (aviso `replay_test_rojo_sin_mutar`): 4 SURVIVED de
-   aws-c-common_4 y _5 (`test_scheduler_cancellation_for_pending_scheduled_task`,
-   que depende de tiempos del planificador), 1 de libevent_2 y 9 de nng
+   aws-c-common 2, 3 y 5 (`test_scheduler_cancellation_for_pending_scheduled_task`,
+   que depende de tiempos del planificador), 1 de libevent_2 y 23 de nng
    (tests de red sensibles a la carga de la máquina).
 7. **Correcciones posteriores** (`pmt.fix_raw`, sin repetir la mutación,
    anotadas en `post_fixes` del `meta.json`): en fmt 7, 10, 13 y 14 el
@@ -385,38 +394,61 @@ Otros ficheros:
    se enlazan a su `TEST_P` (antes, a un fichero que no era de tests). Los
    CSV se regeneraron con la herramienta corregida y se volvieron a
    verificar.
+8. **Límite de tiempo mal calibrado** (aws-c-common 3 y 5):
+   `rw_lock_is_actually_rw_lock_test` tarda siempre unos 4,5 s sin mutar,
+   pero en la línea base de esas dos versiones se midió en 0,3 s y su límite
+   quedó en 6 s, así que cualquier ejecución algo lenta contaba como `TIME`.
+   Se reejecutaron con ese test y un límite de 63 s todos los mutantes que
+   había matado por tiempo (107 y 121): 87 y 98 lo pasan y pierden ese kill,
+   54 y 58 de ellos pasan a SURVIVED (no los mataba ningún otro test) y los
+   demás conservan el kill con el veredicto nuevo (cuelgues reales a los 63 s,
+   o `EXC`/`FAIL`). Corregido en el raw (`killMap.csv`, `kill.csv`,
+   `summary.csv`, `test_timeouts.csv`, `post_fixes` en `meta.json`), CSV
+   regenerado y verificación completa repetida. Ningún otro test de ninguna
+   versión tiene más de 10 kills `TIME` de diferencia con la generación
+   anterior salvo por los mutantes de los operadores nuevos.
 
-Entorno: Ubuntu 24.04, GCC 13.3, CMake 3.28, ejecución nativa
+Entorno: Ubuntu 26.04, GCC 15.2, CMake 4.2, Python 3.14, ejecución nativa
 (`builder4c/native/`) en un servidor compartido de 64 hilos, con `nice`. Cada
 versión registra en `meta.json` el commit de la herramienta con que se generó
 (`tool_commit`).
 
-Tiempo: una primera pasada con 22 tandas paralelas (2026-11-30 22:48 →
-2026-12-02 03:30, ~29 h de reloj), el relanzamiento de las cuatro versiones
-que agotaron su tope (~21 h) y la regeneración de cppcheck con los 13
-ficheros (5 tandas, 2026-12-04 11:50 → 2026-12-05 20:42, ~33 h). libevent y
-nng se generaron con 5 tandas cada uno: libevent del 2026-12-06 10:31 al
-2026-12-08 02:43 y nng, relanzado con el aislamiento de puertos, del
-2026-12-07 08:48 al 2026-12-08 08:55. Cada versión tardó entre 0,8 h (fmt 4)
-y 40 h (libevent 5); 639 h de cómputo en total (detalle en
+Tiempo: las 29 versiones de libyang, aws-c-common, Catch2, cppcheck, fmt y
+SPIRV-Tools se generaron con GCC 15 en 23 tandas paralelas (2026-12-09 22:10
+→ 2026-12-11 11:59, ~38 h de reloj). libevent y nng se generaron antes con 5
+tandas cada uno (libevent del 2026-12-06 10:31 al 2026-12-08 02:43; nng,
+relanzado con el aislamiento de puertos, del 2026-12-07 08:48 al 2026-12-08
+08:55), y después se ejecutaron aparte solo los operadores LOR, SOR y ORU de
+sus 10 versiones. Cada versión tardó entre 1,1 h (fmt 4) y 42 h (libevent 5,
+contando la ejecución añadida); 667 h de cómputo en total (detalle en
 `dataset_versions/report.md`).
 
 ## 5. Limitaciones conocidas
 
 - **SPIRV-Tools, cobertura medida solo en parte de la suite, sin efecto en
   el dataset**: sus binarios gtest suman entre 53.773 y 57.028 casos por
-  versión y en el tope de 4 h se midió la cobertura de unos 20.100–23.000.
+  versión y en el tope de 4 h se midió la cobertura de unos 17.300–19.100.
   La medición recorre primero los casos cuyo nombre menciona un pase mutado
   y después el resto en el orden de CTest, y en las cinco versiones el tope
   llegó en `test_val_capability`: todo lo no medido es del validador
   (`test_val_*`), que no ejecuta el optimizador (ninguno de los ~14.900 casos
   del validador que sí se midieron cubre el código mutado). Se comprobó
   además, listando los casos con `--gtest_list_tests` en cada versión, que
-  los binarios del optimizador están medidos al 100 %: `test_opt` (2.124 a
-  2.406 casos según la versión), `test_opt_loops` (178–191), `test_reduce`
-  (72–82), `test_dominator_analysis` (20–21) y el test de línea de comandos
-  de `spirv-opt`. Por tanto ningún caso no medido podría cubrir ni matar un
-  mutante.
+  los binarios del optimizador están medidos: `test_opt` (2.124 a 2.406
+  casos según la versión) y `test_reduce` (72–82) al 100 %, `test_opt_loops`
+  (177–189 de 178–191) y el test de línea de comandos de `spirv-opt`. Los
+  pocos casos de `test_opt_loops` sin medir y 7 de los 20–21 de
+  `test_dominator_analysis` (que no cubre ningún fichero mutado en ninguna
+  versión) quedaron sin medir con GCC 15; con GCC 13 se midieron todos y
+  ninguno de ellos cubría un mutante que no cubrieran los demás.
+- **SPIRV-Tools 1 y 3, 29 tests de bucles sin cobertura con GCC 15**: 26
+  casos de `FusionLegalTest` y otros 3 de `test_opt_loops` se ejecutan en la
+  medición pero su cobertura de los ficheros mutados sale vacía (con GCC 13
+  cubrían 27 líneas de `constants.cpp`), así que no figuran en esas dos
+  versiones. Cubrían 167 mutantes de cada versión y mataban 37, pero todos
+  esos los mata también otro test: ningún `Status` cambia, solo faltan esos
+  tests en `Tests`/`KillingTests`/`PassingTests` de esas filas. En SPIRV-Tools
+  6, 8 y 11 los mismos tests cubren lo mismo que con GCC 13.
 - **Sin tipos**: los operadores son textuales; un mutante que no compila se
   descarta, pero algunos mutantes válidos pueden ser equivalentes o
   semánticamente extraños (p. ej. `POS → NEG` sobre un `unsigned`).
@@ -468,6 +500,30 @@ y 40 h (libevent 5); 639 h de cómputo en total (detalle en
   (BSD-3-Clause) y nng (MIT).
 
 ## 6. Cambios respecto a generaciones anteriores
+
+Respecto a la del 2026-12-08 (39 versiones de 8 proyectos, 225.569
+mutantes), que se sustituyó entera:
+
+- Tres operadores nuevos de Major: LOR (`&`, `|`, `^` entre sí), SOR
+  (`<<` ↔ `>>`) y ORU (`-x`, `~x`, `+x` entre sí), con 3.961, 547 y 397
+  mutantes. En libyang, aws-c-common, Catch2, cppcheck, fmt y SPIRV-Tools
+  salen de la regeneración completa; en libevent y nng se ejecutaron solo
+  esos tres operadores y sus mutantes se añadieron al raw ya publicado
+  (`appended` en `meta.json`; las filas anteriores no cambian).
+- libyang, aws-c-common, Catch2, cppcheck, fmt y SPIRV-Tools regenerados
+  con GCC 15.2 (antes GCC 13). Con los operadores de antes, el conjunto de
+  mutantes casi no cambia (51 de unos 152.000 solo existen con GCC 13 y 130
+  solo con GCC 15, por diferencias de lo que compila: 38 y 46 en cppcheck
+  16 y 20, 14 de Catch2_5...) y 430 cambian de `Status` (191 KILLED →
+  SURVIVED y 239 SURVIVED → KILLED; como mucho 41 por versión, en cppcheck
+  16, 24 y 28), por mutantes no deterministas y por tests que dependen de
+  tiempos. Tests: aws-c-common_1 pierde 2 (`test_memtrace_stacks` y
+  `test_stack_trace_decoding`, rojos en la línea base con GCC 15), fmt 10,
+  13 y 14 ganan 1 (`StrongEnum`, que ahora cubre código mutado) y SPIRV-Tools
+  1 y 3 pierden 29 (§5).
+- Límite de tiempo corregido en aws-c-common 3 y 5 (§4, punto 8): 54 y 58
+  mutantes que solo mataba `rw_lock_is_actually_rw_lock_test` por un límite
+  de 6 s pasan a SURVIVED.
 
 Respecto a la del 2026-12-05 (29 versiones de 6 proyectos, 153.844
 mutantes), que se conserva entera:

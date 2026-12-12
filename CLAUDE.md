@@ -319,6 +319,30 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       reejecución 1.546/1.560 evaluables, todos reproducen. Montado en local
       con `publish_dataset` (29 versiones de v4 + 10 nuevas); el anterior queda
       en `dataset_versions_2026-12-05.zip`.
+- [x] **Dataset v6 (2026-12-12)**: servidor actualizado a Ubuntu 26.04
+      (GCC 15.2, CMake 4.2, Python 3.14). Operadores nuevos LOR (`& | ^`),
+      SOR (`<< >>`) y ORU (`-x ~x +x`), `--operators` en el runner y
+      `pmt.append_raw` (commit d13161c). Los 6 primeros proyectos regenerados
+      enteros con GCC 15 y los 8 operadores (23 tandas, ~38 h); en libevent y
+      nng solo los 3 operadores nuevos, añadidos a su raw (`appended` en
+      `meta.json`, `verification_merged/appended`). Ajustes GCC 15: cppcheck
+      24 `-include cstdint`, SPIRV `-include cstdint`, libyang
+      `-Wno-error=incompatible-pointer-types`. Hallado y corregido sin
+      repetir la mutación: en aws-c-common 3 y 5 la línea base midió
+      `rw_lock_is_actually_rw_lock_test` en 0,3 s (tarda ~4,5 s) → límite 6 s
+      y 54/58 falsos KILLED por TIME; reejecutados con 63 s los mutantes que
+      mataba por tiempo (script de un solo uso `rejudge_time.py`, fuera del
+      repo), raw corregido (`post_fixes`), CSV regenerados (solo
+      `results.csv`/`meta.json`: reconstruir `test_map` desde
+      `source_snapshot` pierde 15 tests de macros) y verify completa repetida.
+      **Total: 230.553 mutantes** (144.499 KILLED / 86.054 SURVIVED), 22.881
+      tests (22.856 con código); LOR 3.961, SOR 547, ORU 397; las 39 verify
+      OK, reejecución 1.931/1.959 evaluables, todos reproducen. GCC 13 vs 15
+      con los operadores antiguos: 430 cambios de `Status` de ~152K; SPIRV 1
+      y 3 pierden 29 tests de bucles (cobertura vacía con GCC 15, ningún
+      `Status` afectado). Montado en local en `dataset_v6_build/` →
+      `dataset_versions/`; el anterior queda en
+      `dataset_versions_2026-12-08.zip`.
 
 ## Resultados de la demo (Demo_1)
 
