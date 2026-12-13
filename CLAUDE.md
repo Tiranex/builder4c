@@ -336,7 +336,11 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       `results.csv`/`meta.json`: reconstruir `test_map` desde
       `source_snapshot` pierde 15 tests de macros) y verify completa repetida.
       **Total: 230.553 mutantes** (144.499 KILLED / 86.054 SURVIVED), 22.881
-      tests (22.856 con código); LOR 3.961, SOR 547, ORU 397; las 39 verify
+      tests, todos con código (los 25 de libevent sin código se arreglaron
+      en el extractor, bdc3a52: ramas de `#if` con paréntesis
+      desequilibrados y firmas con `\`; `test_map` regenerado desde
+      `source_snapshot` con `results.csv` idéntico, `post_fixes`
+      `codigo_de_tests`, también en `out_v6/merged`); LOR 3.961, SOR 547, ORU 397; las 39 verify
       OK, reejecución 1.931/1.959 evaluables, todos reproducen. GCC 13 vs 15
       con los operadores antiguos: 430 cambios de `Status` de ~152K; SPIRV 1
       y 3 pierden 29 tests de bucles: GCC 15 activa `_GLIBCXX_ASSERTIONS`
@@ -344,8 +348,11 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       el propio SPIRV; diagnosticado reconstruyendo SPIRV 1 en el servidor),
       así que son tests rojos; un proceso abortado no escribe `.gcda` y el
       descarte fue silencioso: `coverage_gcov` avisa ahora del código de
-      salida ≠ 0 en la cobertura. Ningún `Status` afectado. Montado en local en `dataset_v6_build/` →
-      `dataset_versions/`; el anterior queda en
+      salida ≠ 0 en la cobertura. Ningún `Status` afectado. Comprobado
+      además, test a test, que la cobertura con GCC 15 solo cambia ahí
+      (el resto es ruido de `hash_table`/`array_list` en aws-c-common).
+      Montado en local con `publish_dataset` → `dataset_versions/`; el
+      anterior queda en
       `dataset_versions_2026-12-08.zip`.
 
 ## Resultados de la demo (Demo_1)

@@ -10,7 +10,7 @@ obtenidos con él.
 
 **Total: 39 versiones de 8 proyectos, 230.553 mutantes (144.499 KILLED /
 86.054 SURVIVED) y 22.881 tests, todos enlazados a su fichero de test y
-22.856 con su código** (los 25 restantes, en §5). Las 39 versiones pasan la
+con su código**. Las 39 versiones pasan la
 verificación estática y en la reejecución todos los mutantes evaluados
 reproducen su resultado (`dataset_versions/verification.md`); ninguna es
 parcial.
@@ -390,18 +390,23 @@ Otros ficheros:
    aws-c-common 2, 3 y 5 (`test_scheduler_cancellation_for_pending_scheduled_task`,
    que depende de tiempos del planificador), 1 de libevent_2 y 23 de nng
    (tests de red sensibles a la carga de la máquina).
-7. **Correcciones posteriores** (`pmt.fix_raw`, sin repetir la mutación,
-   anotadas en `post_fixes` del `meta.json`): en fmt 7, 10, 13 y 14 el
-   `Method` de 28 a 301 mutantes por versión recibe los argumentos de la
-   especialización de plantilla (`cache_accessor<float>` frente a
-   `cache_accessor<double>`, que antes compartían nombre); en SPIRV-Tools 6,
-   8 y 11 un test gtest listado dos veces (dos `TEST_F(PassClassTest,
-   UnreachableMerge)` en ficheros distintos del mismo binario, que el filtro
-   ejecuta siempre juntos) queda como un solo test; y en las cinco versiones
-   de SPIRV-Tools los casos de `TEST_P` instanciados (unos 700 por versión)
-   se enlazan a su `TEST_P` (antes, a un fichero que no era de tests). Los
-   CSV se regeneraron con la herramienta corregida y se volvieron a
-   verificar.
+7. **Código de 5 tests de libevent** (las cinco versiones): el extractor no
+   reconocía `http_basic_test`, cuya firma acaba en `\` (continuación de
+   línea), ni las funciones de `regress.c` que siguen a un `#ifdef WNOWAIT`
+   con un `if (` distinto en cada rama (los paréntesis quedaban abiertos
+   hasta el final del fichero), así que `evtag_int`, `evtag_fuzz`,
+   `evtag_encoding` y `evtag_peek` tenían `TestMethodCode` vacío. Corregido
+   el extractor (cada rama de un `#if` empieza con los paréntesis que había
+   antes de la directiva; la `\` final fuera de las directivas no corta la
+   firma), se regeneraron los CSV desde `source_snapshot/` sin repetir la
+   mutación: `results.csv` sale idéntico byte a byte y en `test_map` solo
+   cambian esos 5 tests, que pasan a tener código (`post_fixes` en
+   `meta.json`, verificación estática repetida). La verificación estática
+   de las 39 versiones con el extractor corregido da los mismos `Method`,
+   ventanas y `SrcLines` en todas. Las correcciones posteriores de
+   generaciones anteriores (especializaciones de plantilla en fmt, tests
+   gtest repetidos y `TEST_P` instanciados en SPIRV-Tools) ya están en la
+   herramienta con la que se generó esta versión del dataset.
 8. **Límite de tiempo mal calibrado** (aws-c-common 3 y 5):
    `rw_lock_is_actually_rw_lock_test` tarda siempre unos 4,5 s sin mutar,
    pero en la línea base de esas dos versiones se midió en 0,3 s y su límite
@@ -483,13 +488,6 @@ contando la ejecución añadida); 667 h de cómputo en total (detalle en
   por backend de eventos (EPOLL, POLL, SELECT, changelist, signalfd...),
   que ejecutan el mismo código de los ficheros mutados; se usa solo
   `timerfd_EPOLL` (el de Linux por defecto) y se excluye el resto.
-- **libevent, 25 tests sin código**: en cada versión 5 casos de `regress`
-  (`http_basic`, `evtag_int`, `evtag_fuzz`, `evtag_encoding` y `evtag_peek`)
-  están enlazados a su fichero, línea y función en `*_test_sources.csv`, pero
-  su `TestMethodCode` queda vacío: el extractor no reconoce la función
-  (`http_basic_test` tiene su firma partida con `\`, y en `regress.c` un
-  `#ifdef` con un `if (` distinto en cada rama desequilibra los paréntesis
-  hasta el final del fichero). No afecta a ningún mutante.
 - **nng, tests excluidos**: las pruebas de estrés de duración fija
   (`nng.reqstress`, `nng.multistress`, 30 s; `nng.nonblock`, 15 s), que
   generan carga aleatoria durante un tiempo fijo y triplicaban el coste por
@@ -539,6 +537,9 @@ mutantes), que se sustituyó entera:
 - Límite de tiempo corregido en aws-c-common 3 y 5 (§4, punto 8): 54 y 58
   mutantes que solo mataba `rw_lock_is_actually_rw_lock_test` por un límite
   de 6 s pasan a SURVIVED.
+- Los 25 tests de libevent que no tenían `TestMethodCode` (5 por versión)
+  lo tienen ahora (§4, punto 7): todos los tests del dataset tienen su
+  código.
 
 Respecto a la del 2026-12-05 (29 versiones de 6 proyectos, 153.844
 mutantes), que se conserva entera:
