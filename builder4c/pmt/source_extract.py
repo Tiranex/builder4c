@@ -12,7 +12,7 @@ p.ej.  c == '\\n'  ->  "c, ==, '\\n',"
 
 import re
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 # Cadenas/comentarios se enmascaran para que llaves u operadores dentro de
 # literales no confundan al analizador. Java y C++ comparten esta sintaxis.
@@ -247,6 +247,42 @@ def _is_member_brace_init(header_masked: str) -> bool:
         re.search(r"[\w>]\s*$", header_masked[cut + 1:]))
 
 
+_COND_DIRECTIVE_RE = re.compile(r"[ \t]*#[ \t]*(ifdef|ifndef|if|elif|else|endif)\b")
+
+
+def _conditional_directives(masked: str) -> Dict[int, str]:
+    """{offset de inicio de linea: 'if' | 'else' | 'endif'} para las
+    directivas condicionales del preprocesador (`#elif` cuenta como 'else')."""
+    out: Dict[int, str] = {}
+    off = 0
+    for line in masked.split("\n"):
+        m = _COND_DIRECTIVE_RE.match(line)
+        if m:
+            kind = m.group(1)
+            out[off] = ("if" if kind.startswith("if") else
+                        "endif" if kind == "endif" else "else")
+        off += len(line) + 1
+    return out
+
+
+def _mask_line_continuations(masked: str) -> str:
+    """Quita la `\\` final de las lineas de codigo que no son directivas del
+    preprocesador: una firma partida como `static void f(void *arg)\\` seguida
+    de `{` en la linea siguiente es una funcion normal. En las directivas
+    (`#define` de varias lineas) la `\\` se conserva."""
+    lines = masked.split("\n")
+    in_directive = False
+    for k, line in enumerate(lines):
+        stripped = line.rstrip()
+        starts_directive = line.lstrip().startswith("#")
+        continues = stripped.endswith("\\")
+        if continues and not (in_directive or starts_directive):
+            cut = len(stripped) - 1
+            lines[k] = line[:cut] + " " + line[cut + 1:]
+        in_directive = continues and (in_directive or starts_directive)
+    return "\n".join(lines)
+
+
 def find_functions(text: str) -> List[FunctionBlock]:
     """Localiza bloques de funcion/metodo mediante emparejado de llaves sobre
     el texto enmascarado. Heuristica valida para Java y C++ convencional.
@@ -255,8 +291,12 @@ def find_functions(text: str) -> List[FunctionBlock]:
     Una cabecera `IDENT(args) {` dentro del cuerpo de una funcion (sin una
     clase local de por medio) no es una funcion sino un bloque: p.ej. las
     macros de iteracion de C `LY_ARRAY_FOR(arr, i) {`."""
-    masked = mask_comments_and_strings(text)
+    masked = _mask_line_continuations(mask_comments_and_strings(text))
     line_of = _line_index(text)
+    directives = _conditional_directives(masked)
+    # pila de #if: [parentesis abiertos al entrar, al acabar la 1.a rama
+    # (-1 mientras no haya #else)]
+    cond_stack: List[List[int]] = []
 
     functions: List[FunctionBlock] = []
     # pila de llaves abiertas: (offset, tipo, nombre de clase, funcion)
@@ -273,6 +313,22 @@ def find_functions(text: str) -> List[FunctionBlock]:
         return False
 
     for i, ch in enumerate(masked):
+        directive = directives.get(i)
+        if directive is not None:
+            # ramas de un #if con parentesis desequilibrados, como
+            #   #ifdef X / if (a && / #else / if ( / #endif / b) {
+            # cada rama empieza con los parentesis que habia en el #if y,
+            # tras el #endif, quedan los de la primera rama
+            if directive == "if":
+                cond_stack.append([depth_paren, -1])
+            elif directive == "else" and cond_stack:
+                if cond_stack[-1][1] == -1:
+                    cond_stack[-1][1] = depth_paren
+                depth_paren = cond_stack[-1][0]
+            elif directive == "endif" and cond_stack:
+                first = cond_stack.pop()[1]
+                if first != -1:
+                    depth_paren = first
         if ch == "(":
             depth_paren += 1
         elif ch == ")":

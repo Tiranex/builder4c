@@ -298,3 +298,34 @@ class TemplateSpecialization(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PreprocessorEdgeCasesTest(unittest.TestCase):
+    """Casos de libevent: ramas de #ifdef con parentesis desequilibrados y
+    firmas partidas con `\\`."""
+
+    def test_ifdef_con_parentesis_desequilibrados(self):
+        from pmt.source_extract import find_functions
+        src = (
+            "static void a(void)\n{\n"
+            "#ifdef WNOWAIT\n"
+            "\tif ((waitpid(pid, &s, WNOWAIT) == -1 && errno == EINVAL) &&\n"
+            "#else\n"
+            "\tif (\n"
+            "#endif\n"
+            "\t    waitpid(pid, &s, 0) == -1) {\n\t\texit(1);\n\t}\n}\n"
+            "static void b(void *ptr)\n{\n\tg(ptr);\n}\n")
+        names = [(f.name, f.header_line, f.close_brace_line) for f in find_functions(src)]
+        self.assertEqual(names, [("a", 1, 11), ("b", 12, 15)])
+
+    def test_firma_partida_con_barra(self):
+        from pmt.source_extract import find_functions
+        src = "static void t(void *arg)\\\n{ impl(arg, 0); }\nstatic void u(void)\n{ }\n"
+        self.assertEqual([(f.name, f.header_line) for f in find_functions(src)],
+                         [("t", 1), ("u", 3)])
+
+    def test_define_multilinea_no_es_funcion(self):
+        from pmt.source_extract import find_functions
+        src = ("#define MK(n) \\\n  static void n(void) \\\n  { f(); }\n"
+               "MK(x)\nint g(int a)\n{\n  return a;\n}\n")
+        self.assertEqual([f.name for f in find_functions(src)], ["g"])
