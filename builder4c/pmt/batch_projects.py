@@ -41,6 +41,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from .port_slots import isolation_works
+
 # presupuestos (segundos) por fase
 CLONE_TIMEOUT = 600
 CONFIGURE_TIMEOUT = 600
@@ -390,7 +392,8 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     #   cubren), max_mutants, mutant_budget_s, mutation_deadline_s,
     #   coverage_max_tests, coverage_deadline_s, test_expansion
     #   ("gtest"|"cmocka"|"catch2"|"cppcheck"|"nuts"|"tinytest"), expand_tests (regex: que tests ctest se
-    #   expanden), exclude_tests (regex sobre nombres ctest)
+    #   expanden), exclude_tests (regex sobre nombres ctest),
+    #   unstable_tests ({id: motivo}, tests que fallan a veces sin mutar)
     max_tests = int(overrides.get("max_tests", MAX_TESTS))
     max_mutants = int(overrides.get("max_mutants", max_mutants))
     mutant_budget = int(overrides.get("mutant_budget_s", MUTANT_BUDGET))
@@ -399,6 +402,11 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     cov_deadline_cap = int(overrides.get("coverage_deadline_s", COVERAGE_DEADLINE))
     test_expansion = str(overrides.get("test_expansion", "") or "")
     exclude_tests = str(overrides.get("exclude_tests", "") or "")
+    net_isolation = bool(overrides.get("net_isolation", False))
+    if net_isolation and not isolation_works():
+        net_isolation = False
+        progress.log("  AVISO: net_isolation pedido pero bwrap no funciona aqui; "
+                     "tests sin espacio de red propio (pueden chocar por los puertos)")
     if smoke:
         # prueba de humo: mismo camino completo, limites minimos
         max_tests = min(max_tests or 10, 10)
@@ -597,7 +605,12 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
         # tests con puertos fijos (nng): cada ejecucion en su franja de
         # puertos para que las ejecuciones en paralelo no choquen
         "port_isolation": bool(overrides.get("port_isolation", False)),
+        # cada ejecucion en su propio espacio de red, salvo los tests que
+        # necesitan la de la maquina (ver port_slots.isolate_test)
+        "net_isolation": net_isolation,
+        "host_network_tests": str(overrides.get("host_network_tests", "") or ""),
         "exclude_tests": exclude_tests,
+        "unstable_tests": overrides.get("unstable_tests") or {},
         # texto de TRUE/FALSE en los mutantes (C sin <stdbool.h>: ["1", "0"])
         "bool_literals": overrides.get("bool_literals") or ["true", "false"],
         "meta": {

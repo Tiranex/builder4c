@@ -662,8 +662,11 @@ def direct_command(ctest: CtestTest, sub: str, mode: str, timeout_s: int,
         spec = sub                        # nuts: "nombre"; tinytest: grupo/caso
     limit = max(1, int(timeout_s) - 2)
     env = ("env " + " ".join(shlex.quote(e) for e in ctest.env) + " ") if ctest.env else ""
+    # tinytest corta cada caso a los 30 s con su propia alarma, y eso parece un
+    # fallo: se alarga por encima del limite para que mande `timeout`
+    alarm = f"--timeout {limit + 30} " if mode == "tinytest" else ""
     return (f"cd {shlex.quote(cwd)} && exec {env}timeout -k 5 {limit} "
-            f"{shlex.quote(exe)} {shlex.quote(spec)}")
+            f"{shlex.quote(exe)} {alarm}{shlex.quote(spec)}")
 
 
 def whole_test_command(command: List[str], working_dir: str, env: List[str],

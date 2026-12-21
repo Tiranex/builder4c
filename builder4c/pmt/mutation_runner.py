@@ -68,7 +68,7 @@ from .test_source_map import (
     whole_test_command,
     write_test_sources_csv,
 )
-from .port_slots import wrap as port_wrap
+from .port_slots import isolate_test, wrap as port_wrap
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -179,6 +179,9 @@ def main(argv=None) -> int:
     #   expand_tests    : regex de tests ctest a expandir (por defecto todos)
     #   exclude_tests   : regex de nombres ctest a descartar (suites enteras,
     #                     *_valgrind, ...)
+    #   unstable_tests  : {id del test (tambien `<ctest>/<caso>`): motivo}:
+    #                     tests que fallan a veces sin mutar (ver
+    #                     pmt.rejudge stability); se descartan por nombre
     ctest_build_dir = config.get("ctest_build_dir", "")
     repo_dir = Path(config.get("repo_dir") or root)
     test_expansion = (config.get("test_expansion") or "").lower()
@@ -195,6 +198,13 @@ def main(argv=None) -> int:
 
     def format_cmd(template: str, test_name: str, coverage_build: str = "",
                    limit_s: int = 0) -> str:
+        """Comando de `test_name` (ver plain_cmd), en su propio espacio de red
+        si la configuracion lo pide (net_isolation)."""
+        return isolate_test(config, test_name,
+                            plain_cmd(template, test_name, coverage_build, limit_s))
+
+    def plain_cmd(template: str, test_name: str, coverage_build: str = "",
+                  limit_s: int = 0) -> str:
         """Comando shell que ejecuta `test_name`. Un id expandido
         `<test ctest>/<sub>` se ejecuta con -R sobre el test ctest y el filtro
         del framework en el entorno (GTEST_FILTER, shim cmocka), o llamando
@@ -285,6 +295,12 @@ def main(argv=None) -> int:
     elif test_expansion:
         logger.warning("test_expansion requiere ctest_build_dir: se ignora")
         test_expansion = ""
+
+    unstable = set(config.get("unstable_tests") or ())
+    if unstable:
+        before = len(test_ids)
+        test_ids = [t for t in test_ids if t not in unstable]
+        logger.info("excluidos %d tests por unstable_tests", before - len(test_ids))
 
     # 1b. cobertura gcov (modo JSON, proyectos CMake): se calcula ANTES de
     # recortar a max_tests, para quedarnos con los tests que realmente

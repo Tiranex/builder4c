@@ -84,7 +84,7 @@ class EnvironmentAndCommands(unittest.TestCase):
         self.assertEqual(tests["regress__EPOLL"].env, ["EVENT_NOSELECT=1", "EVENT_NOPOLL=1"])
         cmd = direct_command(tests["regress__EPOLL"], "main/methods", "tinytest", 30)
         self.assertEqual(cmd, "cd /b/test && exec env EVENT_NOSELECT=1 EVENT_NOPOLL=1 "
-                              "timeout -k 5 28 /b/bin/regress main/methods")
+                              "timeout -k 5 28 /b/bin/regress --timeout 58 main/methods")
         cmd = direct_command(tests["nng.sp.bus.bus_test"], "bus identity", "nuts", 30)
         self.assertEqual(cmd, "cd /b/src && exec timeout -k 5 28 /b/src/bus_test "
                               "'bus identity'")

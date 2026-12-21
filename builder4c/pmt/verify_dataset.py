@@ -45,7 +45,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
-from .port_slots import wrap as port_wrap
+from .port_slots import isolate_test, wrap as port_wrap
 from .test_source_map import whole_test_command
 
 csv.field_size_limit(1 << 30)
@@ -470,6 +470,15 @@ def load_mutation_config(repo: Path) -> dict:
 def build_command(cfg: dict, ctest_tests: Dict[str, List[str]], ctest_wd: Dict[str, str],
                   test_id: str, expanded: bool, limit_s: int = 0,
                   ctest_env: Optional[Dict[str, List[str]]] = None) -> str:
+    """Comando del test (ver _plain_command), en su propio espacio de red si
+    la configuracion lo pide."""
+    return isolate_test(cfg, test_id, _plain_command(cfg, ctest_tests, ctest_wd, test_id,
+                                                     expanded, limit_s, ctest_env))
+
+
+def _plain_command(cfg: dict, ctest_tests: Dict[str, List[str]], ctest_wd: Dict[str, str],
+                  test_id: str, expanded: bool, limit_s: int = 0,
+                  ctest_env: Optional[Dict[str, List[str]]] = None) -> str:
     """Comando equivalente al del runner (reimplementado para verificar),
     con el mismo limite de tiempo por test que uso la mutacion."""
     mode = (cfg.get("test_expansion") or "").lower()
@@ -496,7 +505,8 @@ def build_command(cfg: dict, ctest_tests: Dict[str, List[str]], ctest_wd: Dict[s
         envs = (ctest_env or {}).get(base) or []
         env_cmd = ("env " + " ".join(shlex.quote(e) for e in envs) + " ") if envs else ""
         cmd = (f"cd {shlex.quote(wd)} && exec {env_cmd}timeout -k 5 {limit} "
-               f"{shlex.quote(exe)} {shlex.quote(sub)}")
+               f"{shlex.quote(exe)} "
+               + (f"--timeout {limit + 30} " if mode == "tinytest" else "") + shlex.quote(sub))
         return port_wrap(cmd) if cfg.get("port_isolation") else cmd
     if cfg.get("port_isolation") and base in ctest_tests:
         # como el runner: test entero con su comando y una franja de puertos
@@ -576,6 +586,11 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
                              limits.get(no, 0), ctest_env)
 
     timeout = int(cfg.get("timeout_s", 35))
+
+    def run(no: int) -> str:
+        # el limite del test lo pone su comando; esto solo evita un cuelgue
+        return run_test(cmd_for(no), repo, max(timeout, limits.get(no, 0)) + 30)
+
     build_cmd = cfg["build_cmd"]
     rows = data["rows"]
     rng = random.Random(seed)
@@ -628,7 +643,7 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
         # kill; basta con que lo repita otro de los que lo mataron)
         tests = killers[:10] if killers else covering
         # base: esos tests pasan sin mutar
-        base_bad = [t for t in tests if run_test(cmd_for(t), repo, timeout + 30) != "PASS"]
+        base_bad = [t for t in tests if run(t) != "PASS"]
         if base_bad:
             rep.warn("replay_test_rojo_sin_mutar", f"#{no}: {ids[base_bad[0]]}")
             continue
@@ -643,7 +658,7 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
             for i, t in enumerate(tests):
                 if killers and i >= 2 and any(v != "PASS" for v in verdicts.values()):
                     break
-                verdicts[t] = run_test(cmd_for(t), repo, timeout + 30)
+                verdicts[t] = run(t)
             # SURVIVED con un test que falla: se repite con el mutante puesto.
             # En C un mutante con comportamiento indefinido (lectura fuera de
             # rango...) puede fallar unas veces y pasar otras: eso es un
@@ -652,7 +667,7 @@ def verify_replay(pdir: Path, repo: Path, data: Dict, n: int, seed: int,
             if r["Status"] != "KILLED":
                 for t, v in verdicts.items():
                     if v != "PASS":
-                        again = [run_test(cmd_for(t), repo, timeout + 30) for _ in range(4)]
+                        again = [run(t) for _ in range(4)]
                         if "PASS" in again:
                             flaky[t] = [v] + again
         finally:

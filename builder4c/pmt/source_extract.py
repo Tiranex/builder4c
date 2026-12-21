@@ -12,6 +12,7 @@ p.ej.  c == '\\n'  ->  "c, ==, '\\n',"
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Dict, List, Optional, Tuple
 
 # Cadenas/comentarios se enmascaran para que llaves u operadores dentro de
@@ -284,6 +285,13 @@ def _mask_line_continuations(masked: str) -> str:
 
 
 def find_functions(text: str) -> List[FunctionBlock]:
+    """Funciones de `text` (ver _find_functions). En cache: al construir el
+    dataset se pregunta por el mismo fichero una vez por mutante."""
+    return list(_find_functions(text))
+
+
+@lru_cache(maxsize=32)
+def _find_functions(text: str) -> List[FunctionBlock]:
     """Localiza bloques de funcion/metodo mediante emparejado de llaves sobre
     el texto enmascarado. Heuristica valida para Java y C++ convencional.
 

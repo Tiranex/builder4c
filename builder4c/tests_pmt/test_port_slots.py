@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -18,6 +19,28 @@ from pmt import port_slots  # noqa: E402
 from pmt.port_slots import port_args, wrap  # noqa: E402
 from pmt.test_source_map import parse_ctest_json, whole_test_command  # noqa: E402
 from pmt.verify_dataset import build_command  # noqa: E402
+
+
+class NetIsolation(unittest.TestCase):
+    CFG = {"net_isolation": True, "host_network_tests": r"/resolve "}
+
+    def test_solo_si_se_pide_y_no_necesita_la_red_de_la_maquina(self):
+        self.assertEqual(port_slots.isolate_test({}, "a/b", "cmd"), "cmd")
+        self.assertEqual(port_slots.isolate_test(self.CFG, "a/resolve x", "cmd"), "cmd")
+        self.assertIn("--unshare-net", port_slots.isolate_test(self.CFG, "a/b", "cmd"))
+        # /tmp propio: los sockets Unix con ruta no se separan con la red
+        self.assertIn("--tmpfs /tmp", port_slots.isolate_test(self.CFG, "a/b", "cmd"))
+
+    def test_el_shim_se_carga_solo_dentro(self):
+        with unittest.mock.patch.dict(os.environ, {"LD_PRELOAD": "/x/nodump.so"}):
+            cmd = port_slots.isolate("exit 3")
+        self.assertTrue(cmd.startswith("exec env -u LD_PRELOAD bwrap "))
+        self.assertIn("--setenv LD_PRELOAD /x/nodump.so", cmd)
+
+    def test_detecta_si_bwrap_no_funciona(self):
+        for cmd, ok in (("exit 1", False), ("exit 0", True)):
+            with unittest.mock.patch.object(port_slots, "isolate", return_value=cmd):
+                self.assertEqual(port_slots.isolation_works(), ok)
 
 
 class PortArgs(unittest.TestCase):

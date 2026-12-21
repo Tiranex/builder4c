@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libcmocka-dev libgtest-dev libgmock-dev libbenchmark-dev libevent-dev \
     libboost-all-dev libgflags-dev libsnappy-dev liblz4-dev libzstd-dev libbz2-dev \
     libsqlite3-dev libpq-dev default-libmysqlclient-dev unixodbc-dev \
-    autoconf automake libtool bison flex \
+    autoconf automake libtool bison flex bubblewrap \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /work/builder4c
 CMD ["bash"]
