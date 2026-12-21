@@ -376,6 +376,10 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       §4.9; el v6 queda en `dataset_versions_2026-12-12.zip` y el v7 también
       en `dataset_versions_2026-12-21.zip`. Código de la corrección en
       75869ad (`tool_commit` de `fiabilidad_de_kills` en los `meta.json`).
+      Muestra de SURVIVED (100 por versión, 3 ejecuciones de cada test que
+      cubre, pares con fallo ×20): no deterministas sin señalar 0/500 aws,
+      1/500 libevent, 5/500 nng (`DATASET.md` §5; resultados en
+      `builder4c/out_v7/res/surv/`); esos mutantes no se cambiaron.
 
 ## Resultados de la demo (Demo_1)
 

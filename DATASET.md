@@ -608,7 +608,25 @@ contando la ejecución añadida); 667 h de cómputo en total (detalle en
   cuyos tests pasaron en la generación no se volvió a ejecutar, así que puede
   haber SURVIVED no deterministas que no estén en ella (al repetir 5 veces 42
   mutantes con avisos de la verificación anterior apareció 1, en libevent 2,
-  con un test estable sin mutar). En los demás proyectos el
+  con un test estable sin mutar). Para estimar cuántos, se tomó una muestra
+  al azar (semilla fija) de 100 SURVIVED por versión fuera de la lista, 500
+  por proyecto, y se ejecutó 3 veces cada test que los cubre (≈151.000
+  ejecuciones, límite de 60 s, aislamiento de red y `/tmp`); los pares con
+  algún fallo se repitieron 20 veces más. Con un fallo atribuible al mutante
+  salen 0 de 500 en aws-c-common (IC 95 % de Wilson: 0–0,8 %), 1 de 500 en
+  libevent (0,2 %; 0,04–1,1 %) y 5 de 500 en nng (1,0 %; 0,4–2,3 %), es
+  decir, del orden de 0, 40 y 110 SURVIVED no deterministas sin señalar en
+  cada proyecto (≈8.000, 21.000 y 10.700 SURVIVED). Son carreras que el
+  mutante introduce (fallos en el 10–60 % de las ejecuciones de tests que
+  no fallan en 300 ejecuciones sin mutar) y un caso de comportamiento
+  indefinido: en nng 4, `if (rv == 0)` → `if (rv == 1)` en
+  `pub0_sock_get_sendfd` devuelve éxito sin escribir el descriptor y el
+  test lee una variable sin inicializar (falla en 16 de 23 ejecuciones; el
+  mismo mutante es KILLED en nng 1 y 2 y SURVIVED en 3–5). Fuera de ese
+  recuento quedan un fallo de `ws empty host`, que también falla sin mutar
+  (2 de 300), y un mutante de libevent 1 cuyo test tarda 100 s y pasa, que
+  es SURVIVED por el criterio de 180 s del punto 9. Los mutantes de la
+  muestra no se han cambiado en el dataset. En los demás proyectos el
   `Status` es el observado en la ejecución; la reejecución de la
   verificación los señala como avisos.
 - **libevent, kills `TIME` con la alarma de 30 s**: el arnés de libevent
