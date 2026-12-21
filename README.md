@@ -5,7 +5,7 @@ Este repositorio contiene:
 - **`dataset_versions/`** (generado, excluido de git) — el dataset de
   mutantes de 39 versiones de ocho proyectos C/C++ reales (libyang,
   aws-c-common, Catch2, cppcheck, fmt, SPIRV-Tools, libevent y nng;
-  230.553 mutantes;
+  230.486 mutantes;
   escenarios cross-project y cross-version), documentado en
   [`DATASET.md`](DATASET.md), con exactamente el mismo esquema (19 columnas) que los datasets PMT generados en
   Java con la herramienta [Major](https://mutation-testing.org/), más su
@@ -88,6 +88,10 @@ versión, `pmt.fix_raw` corrige su raw sin repetir la mutación (métodos de
 `mutants.log` y tests repetidos) y `pmt.test_source_map --relink` vuelve a
 enlazar sus tests; después se regenera el CSV con `pmt.build_dataset` y se
 verifica con `pmt.verify_dataset` (ver `builder4c/pmt/README.md`).
+`pmt.rejudge` busca tests inestables (cada test, cientos de veces sin
+mutar) y reejecuta los kills con un límite amplio, y `pmt.apply_rejudge`
+aplica el resultado al raw; así se corrigieron aws-c-common, libevent y nng
+(`DATASET.md` §4, punto 9).
 
 Límites efectivos (`projects_v1/<p>/pmt_overrides.json`): todos los
 mutantes candidatos en líneas cubiertas, sin muestreo (`max_mutants: 0`);
@@ -100,7 +104,11 @@ verificación falla); 4 h para medir la cobertura; timeout por test
 en cppcheck y SPIRV-Tools); 4 tests en paralelo por mutante (12 en
 libevent y nng). Los tests con puertos fijos (nng, `port_isolation`) se
 ejecutan cada uno en su franja de puertos (`pmt/port_slots.py`) para que
-las tandas paralelas no choquen. En un servidor de 64 hilos, las 29
+las tandas paralelas no choquen, y en libevent y nng cada test se ejecuta
+en su propio espacio de red y con su propio `/tmp` (`net_isolation`, con
+`bubblewrap`); los tests
+que fallan sin mutar en al menos el 1 % de 300 ejecuciones se quitan
+(`unstable_tests`). En un servidor de 64 hilos, las 29
 versiones de los seis primeros proyectos tardaron ~38 h de reloj en 23
 tandas; libevent y nng, ~40 h y ~24 h en 5 tandas cada uno, más una
 ejecución aparte de los operadores LOR, SOR y ORU (`--operators`) cuyos

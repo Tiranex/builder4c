@@ -354,6 +354,28 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       Montado en local con `publish_dataset` → `dataset_versions/`; el
       anterior queda en
       `dataset_versions_2026-12-08.zip`.
+- [x] **Dataset v7: fiabilidad de los kills (2026-12-21)**, sin repetir la
+      mutación, en aws-c-common, libevent y nng (`pmt.rejudge`,
+      `pmt.apply_rejudge`, `post_fixes` `fiabilidad_de_kills`): tests
+      inestables (300 ejecuciones sin mutar, criterio ≥ 1 % en alguna
+      versión → `unstable_tests`; 1 de libevent, 8 de nng), todos los kills
+      de libevent/nng y los `TIME` de aws reejecutados con ≥ 60 s y
+      aislamiento de red y de `/tmp` (`bwrap --unshare-net --tmpfs /tmp`),
+      alarma de tinytest alargada (`--timeout`), mutantes solo-`TIME`
+      confirmados con 180 s, `raw/nondeterministic.csv` y `raw/rejudge.csv`.
+      **230.486 mutantes** (144.063 KILLED / 86.423 SURVIVED), 22.840 tests;
+      KILLED→SURVIVED: libevent 228, nng 162, aws 0; no deterministas 11 + 59.
+      Verificación de las 15 versiones repetida (40+40; 60+60 en nng): 2.360
+      evaluables de 2.360, todos reproducen. Dos fallos hallados al verificar
+      y corregidos: tandas solapadas (`take_shard` ahora por `MutantNo % k`;
+      `apply_rejudge` suma las ejecuciones de un par repetido y tiene
+      `--replace`) y choque de sockets Unix de `nng.ipc`/`ipcsupp` en el
+      `/tmp` común (sin mutar 112/180 fallos; con `/tmp` propio 0/180).
+      Trampa: en el servidor `~/pmt/v7/pmt` era una copia, no un enlace a
+      `cod/pmt`; comprobar siempre qué módulo importa Python. `DATASET.md`
+      §4.9; el v6 queda en `dataset_versions_2026-12-12.zip` y el v7 también
+      en `dataset_versions_2026-12-21.zip`. Código de la corrección en
+      75869ad (`tool_commit` de `fiabilidad_de_kills` en los `meta.json`).
 
 ## Resultados de la demo (Demo_1)
 

@@ -130,6 +130,8 @@ todas las columnas derivables coinciden al 100 %. Diferencias documentadas:
   actual y fusiona los tests de nombre repetido (renumerando los `TestNo`);
   anota cada correccion en `meta.json` (`post_fixes`). Despues se regenera
   el CSV con `build_dataset` y se verifica con `verify_dataset`
+- `rejudge.py` / `apply_rejudge.py` — fiabilidad de las etiquetas: tests que
+  fallan sin mutar y kills que no se repiten (ver *Fiabilidad de los kills*)
 
 Sin dependencias fuera de la libreria estandar de Python 3.8+.
 Tests unitarios: `python3 -m unittest discover -s tests_pmt` (desde `builder4c/`).
@@ -222,6 +224,21 @@ con su comando registrado en ctest y el puerto sustituido. Asi las tandas y
 los tests en paralelo no chocan por el mismo puerto. `verify_dataset`
 construye los mismos comandos.
 
+`net_isolation` (libevent y nng) va un paso mas alla: cada ejecucion de test
+tiene su propio espacio de red (`bwrap --unshare-net`, solo con `lo`) y su
+propio `/tmp` vacio (`--tmpfs /tmp`), salvo los tests de `host_network_tests`
+(regex), que necesitan la red de la maquina. El `/tmp` propio separa los
+sockets Unix con ruta, que el espacio de red no separa (nng: `nng.ipc`
+escucha en `/tmp/nng_ipc_test_<puerto>`). Los puertos de los tests de nng (38000-40000) caen en el rango
+efimero de Linux, asi que, aun con franjas, podian chocar con conexiones
+salientes o sockets en TIME-WAIT de otros procesos. Necesita `bubblewrap`; si no
+funciona (contenedores sin permiso para crear espacios de red), el batch lo
+avisa y sigue sin aislamiento.
+`unstable_tests` (`{id del test: motivo}`) quita tests por nombre, tambien
+sub-tests (`exclude_tests` solo mira nombres de ctest). En tinytest
+(libevent) la alarma propia de la suite, 30 s por caso, se alarga siempre
+por encima del limite del test (`--timeout`).
+
 `pmt.test_source_map --relink [--expansion catch2 --expand-only ^RunTests$]`
 vuelve a enlazar un raw ya generado con el indice actual sin empeorar
 nunca un enlace previo; despues `pmt.build_dataset` regenera los CSV.
@@ -246,6 +263,45 @@ builder4c: `PMT_TOOL_COMMIT`, fichero `TOOL_COMMIT` o `git rev-parse`).
 condicion simple la etiqueta sigue la convencion del `mutants.log` de Major:
 `to=TRUE` con `After=false` y `to=FALSE` con `After=true` (el codigo
 ejecutado es siempre el de `After`).
+
+## Fiabilidad de los kills
+
+Un test que a veces falla sin mutar nada, o un limite de tiempo corto, dan
+kills que no se repiten. Se comprueba despues de generar, sobre el checkout
+compilado de la version y sin repetir la mutacion:
+
+```bash
+# 1. tests inestables: cada test, N veces sin mutar
+python3 -m pmt.rejudge stability --raw <P>_<v>/raw --repo <work>/repo \
+    --runs 200 --workers 12 --out estabilidad.json
+# 2. reejecutar los kills con un limite amplio (--select only-time|any-time|all)
+python3 -m pmt.rejudge time --raw <P>_<v>/raw --repo <work>/repo --select all \
+    --skip-tests excluidos.txt --limit 60 --runs 3 --shard 0/3 --out r.0.jsonl
+# 3. aplicar al raw (sin --write solo informa), regenerar los CSV y verificar
+python3 -m pmt.apply_rejudge --raw <P>_<v>/raw --exclude excluidos.csv \
+    --results r.*.jsonl --select all --limit 60 \
+    [--confirm c.*.jsonl --confirm-limit 180] --write
+```
+
+- Cada par (test, mutante) se ejecuta una vez; si el test pasa, se repite
+  hasta `--runs` y decide la mayoria. Cada mutante KILLED tiene que conservar
+  al menos un test que falle en todas sus repeticiones (`--confirm one`).
+- `--confirm` es otra pasada, con un limite mayor, de los mutantes que solo
+  mueren por `TIME`: si el test acaba pasando, el kill se quita.
+- `apply_rejudge` exige que esten todos los pares pedidos y que no quede
+  ningun mutante por confirmar; `TestNo` y `MutantNo` no se renumeran.
+- Si un par aparece en varios ficheros (un mutante repetido en otra pasada,
+  p. ej. con `--mutants` y mas `--runs` para desempatar), cuentan todas sus
+  ejecuciones juntas.
+- `--replace f.jsonl ...`: los pares de esos ficheros se juzgan solo con sus
+  ejecuciones y descartan las de `--results` (una pasada repetida porque la
+  anterior se hizo en malas condiciones, p. ej. sin el `/tmp` propio).
+- `--shard i/k` reparte los mutantes por `MutantNo % k`: las tandas no se
+  solapan aunque cambie la lista de mutantes.
+- Deja en el raw `rejudge.csv` (veredicto anterior, nuevo y ejecuciones de
+  cada par), `nondeterministic.csv` (mutantes cuyo estado depende de la
+  ejecucion) y el resumen en `meta.json` (`post_fixes`,
+  `fiabilidad_de_kills`).
 
 ## Varias versiones por proyecto (cross-version)
 
