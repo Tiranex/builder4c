@@ -123,6 +123,10 @@ def dotted(raw_name: str) -> str:
     return raw_name
 
 
+def optional_csv(path: Path) -> List[Dict[str, str]]:
+    return read_csv(path)[1] if path.is_file() else []
+
+
 def raw_id(raw_name: str) -> str:
     if raw_name.endswith("]") and "[" in raw_name:
         return raw_name[:-1].partition("[")[2]
@@ -224,6 +228,35 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
         for (t, m), c in Counter(keys).items():
             if c > 1:
                 rep.error(f"fila_repetida_en_{kind}", f"test {t} mutante {m}")
+
+    # --- resultados que dependen del azar: fuera del dataset
+    nondet = {int(r["MutantNo"]) for r in optional_csv(raw / "nondeterministic.csv")}
+    out_pairs = {(int(r["TestNo"]), int(r["MutantNo"]))
+                 for r in optional_csv(raw / "unstable_pairs.csv")}
+    if (raw / "unstable_pairs.csv").is_file():
+        for r in optional_csv(raw / "rejudge.csv"):
+            verdicts = {x.split("@")[0] == "PASS" for x in r["Runs"].split()}
+            if len(verdicts) == 2 and (int(r["TestNo"]), int(r["MutantNo"])) not in out_pairs:
+                rep.error("par_inestable_sin_registrar",
+                          f"test {r['TestNo']} mutante {r['MutantNo']}")
+    for t, m in sorted(out_pairs):
+        if t not in covered_by[m]:
+            rep.error("par_inestable_sin_cobertura", f"test {t} mutante {m}")
+        firm = killed_by[m] - {t}
+        if t in killed_by[m] and not firm and m not in nondet:
+            rep.error("mutante_sin_kill_firme_en_el_dataset", f"mutante {m}")
+        covered_by[m].discard(t)
+        killed_by[m].discard(t)
+    row_nos = {r["Count"] for r in rows}
+    for m in sorted(muts):
+        if m in nondet and str(m) in row_nos:
+            rep.error("mutante_no_determinista_en_el_dataset", f"mutante {m}")
+        elif m not in nondet and covered_by.get(m) and str(m) not in row_nos:
+            rep.error("mutante_cubierto_sin_fila", f"mutante {m}")
+    if nondet:
+        rep.stats["mutantes_no_deterministas_fuera"] = len(nondet)
+    if out_pairs:
+        rep.stats["pares_inestables_fuera"] = len(out_pairs)
 
     # --- test_map
     names = [r["TestMethod"] for r in tm_rows]

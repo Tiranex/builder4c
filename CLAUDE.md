@@ -380,6 +380,19 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       cubre, pares con fallo ×20): no deterministas sin señalar 0/500 aws,
       1/500 libevent, 5/500 nng (`DATASET.md` §5; resultados en
       `builder4c/out_v7/res/surv/`); esos mutantes no se cambiaron.
+- [x] **Dataset v8: solo resultados firmes (2026-12-22)**, postprocesado sin
+      ejecutar nada (`pmt.unstable_pairs`, `post_fixes`
+      `resultados_inestables_fuera_del_dataset`): `build_dataset` no da fila a
+      los mutantes de `raw/nondeterministic.csv` (78: los 70 de v7 y 8
+      SURVIVED vistos en la muestra y en la repetición de avisos) y quita los
+      2.028 pares mutante–test con ejecuciones mezcladas de
+      `raw/unstable_pairs.csv` (1.407 de `KillingTests`, 621 de
+      `PassingTests`; 16 solo se ven fuera de `rejudge.csv`). El raw no
+      cambia. **230.408 mutantes** (144.018 KILLED / 86.390 SURVIVED); las
+      filas que quedan, comparadas una a una con v7, solo cambian en los pares
+      quitados (990). `verify_dataset` comprueba lo anterior y que no falte
+      ninguna fila; las 39 OK (estática). `DATASET.md` §4.10. El v7 queda en
+      `dataset_versions_2026-12-21.zip`.
 
 ## Resultados de la demo (Demo_1)
 

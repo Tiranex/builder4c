@@ -303,6 +303,24 @@ python3 -m pmt.apply_rejudge --raw <P>_<v>/raw --exclude excluidos.csv \
   ejecucion) y el resumen en `meta.json` (`post_fixes`,
   `fiabilidad_de_kills`).
 
+`pmt.unstable_pairs` deja fuera del dataset lo que depende del azar, sin tocar
+la matriz del raw:
+
+```bash
+python3 -m pmt.unstable_pairs --raw <P>_<v>/raw \
+    --runs verificacion=v.jsonl muestra=s.jsonl --write
+```
+
+- Escribe `unstable_pairs.csv`: los pares (test, mutante) con algun `PASS` y
+  algun fallo entre sus ejecuciones, las de `rejudge.csv` y las de `--runs`
+  (otras pasadas, con el formato de salida de `rejudge time`).
+- Completa `nondeterministic.csv` con los mutantes sin resultado firme que
+  descubran esas otras pasadas.
+- `build_dataset` no genera fila para los mutantes de `nondeterministic.csv` y
+  quita los pares de `unstable_pairs.csv` de `Tests`, `KillingTests` y
+  `PassingTests`; se detiene si un mutante se queda sin resultado firme y no
+  esta registrado. `verify_dataset` comprueba las dos cosas.
+
 ## Varias versiones por proyecto (cross-version)
 
 `projects_v1/<p>/versions.json` lista los commits de un proyecto que forman

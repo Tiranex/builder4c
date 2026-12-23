@@ -27,6 +27,9 @@ Reglas replicadas del pipeline Java:
   - Body: texto (strip) de la linea mutada.
   - BeforePMT/AfterPMT: tokenizacion de Before/After ("tok1, tok2,").
   - MatchingIdx: vacio (asi aparece en el dataset de referencia).
+  - Los resultados que dependen del azar no entran (pmt.unstable_pairs): los
+    mutantes de raw/nondeterministic.csv no tienen fila y los pares de
+    raw/unstable_pairs.csv se quitan de Tests, KillingTests y PassingTests.
   - Si no se puede extraer el codigo del metodo/test, la fila se descarta
     (comportamiento observado en la referencia) salvo keep_missing_source.
 """
@@ -47,6 +50,7 @@ from .major_format import (
 )
 from .source_extract import extract_enclosing_method, extract_named_method, pmt_tokens
 from .test_naming import load_dataset_test_names
+from .unstable_pairs import nondeterministic_mutants, unstable_pairs
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +82,11 @@ def build_results_rows(raw_dir: Path,
     for test_no, mutant_no, _reason in kill_triples:
         kill_by_mutant[mutant_no].append(test_no)
 
+    nondet = nondeterministic_mutants(raw_dir)
+    unstable: Dict[int, set] = defaultdict(set)
+    for test_no, mutant_no in unstable_pairs(raw_dir):
+        unstable[mutant_no].add(test_no)
+
     source_cache: Dict[str, Optional[str]] = {}
 
     def resolve(class_name: str) -> Optional[str]:
@@ -96,7 +105,17 @@ def build_results_rows(raw_dir: Path,
         covering = sorted(set(cov_by_mutant.get(mutant_no, [])))
         if not covering:
             continue  # mutante no cubierto: sin fila (igual que la referencia)
+        if mutant_no in nondet:
+            continue  # sin resultado firme: fuera del dataset
         killing = sorted(set(kill_by_mutant.get(mutant_no, [])))
+        if unstable[mutant_no]:
+            was_killed = bool(killing)
+            covering = [t for t in covering if t not in unstable[mutant_no]]
+            killing = [t for t in killing if t not in unstable[mutant_no]]
+            if not covering or was_killed != bool(killing):
+                # su Status dependeria de los pares quitados
+                raise ValueError(f"{raw_dir}: el mutante {mutant_no} se queda sin resultado "
+                                 "firme y no esta en nondeterministic.csv")
         killing = [t for t in killing if t in set(covering)] or killing
         passing = [t for t in covering if t not in set(killing)]
 

@@ -5,7 +5,7 @@ Este repositorio contiene:
 - **`dataset_versions/`** (generado, excluido de git) — el dataset de
   mutantes de 39 versiones de ocho proyectos C/C++ reales (libyang,
   aws-c-common, Catch2, cppcheck, fmt, SPIRV-Tools, libevent y nng;
-  230.486 mutantes;
+  230.408 mutantes;
   escenarios cross-project y cross-version), documentado en
   [`DATASET.md`](DATASET.md), con exactamente el mismo esquema (19 columnas) que los datasets PMT generados en
   Java con la herramienta [Major](https://mutation-testing.org/), más su

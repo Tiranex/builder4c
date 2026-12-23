@@ -8,18 +8,19 @@ columnas, y `_test_map.csv`). Recoge las decisiones tomadas para generarlo y
 todas las diferencias con el dataset Java, para poder interpretar resultados
 obtenidos con él.
 
-**Total: 39 versiones de 8 proyectos, 230.486 mutantes (144.063 KILLED /
-86.423 SURVIVED) y 22.840 tests, todos enlazados a su fichero de test y
+**Total: 39 versiones de 8 proyectos, 230.408 mutantes (144.018 KILLED /
+86.390 SURVIVED) y 22.840 tests, todos enlazados a su fichero de test y
 con su código**. Las 39 versiones pasan la verificación estática y ninguna
 es parcial. En aws-c-common, libevent y nng los kills se reejecutaron con
-un límite de al menos 60 s y sin los tests inestables (§4, punto 9); la
-reejecución de la verificación y los mutantes no deterministas están en
-`dataset_versions/verification.md` y en §5.
+un límite de al menos 60 s y sin los tests inestables (§4, punto 9), y los
+resultados que cambian de una ejecución a otra, sean de un mutante o de un
+par mutante–test, no forman parte del dataset (§4, punto 10). La reejecución
+de la verificación está en `dataset_versions/verification.md`.
 
-Operadores: COR 62.715 (22.744 sobre la condición simple de un `if`/`while`
-y 10.578 que sustituyen una condición compuesta entera, `&& → FALSE` y
-`|| → TRUE`), ROR 58.719, LVR 45.900, STD 42.629, AOR 15.618, LOR 3.961,
-SOR 547 y ORU 397. Tipos de muerte: FAIL 108.277, EXC 27.852, TIME 7.934.
+Operadores: COR 62.702 (22.739 sobre la condición simple de un `if`/`while`
+y 10.573 que sustituyen una condición compuesta entera, `&& → FALSE` y
+`|| → TRUE`), ROR 58.706, LVR 45.880, STD 42.598, AOR 15.617, LOR 3.961,
+SOR 547 y ORU 397. Tipos de muerte: FAIL 108.250, EXC 27.839, TIME 7.929.
 
 ## 1. Versiones y commits
 
@@ -61,22 +62,23 @@ en una posterior); los ocho proyectos permiten además el escenario
 | KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_6` | Defects4C bug 6 | 2020-08-13 | `948577c5df3a` | 10 | 5.607 | 2.378 | 0 | 3.229 | 2.109 | 1.120 | 1.408 |
 | KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_8` | Defects4C bug 8 | 2022-02-11 | `0ad83f9139da` | 10 | 5.774 | 2.457 | 0 | 3.317 | 2.159 | 1.158 | 1.430 |
 | KhronosGroup/SPIRV-Tools (C++) | `SPIRV-Tools_11` | Defects4C bug 11 | 2022-08-10 | `0a43a84e0224` | 10 | 6.139 | 2.633 | 0 | 3.506 | 2.264 | 1.242 | 1.491 |
-| libevent/libevent (C) | `libevent_1` | `release-2.1.10-stable` | 2019-05-26 | `64a25bcdf54a` | 8 | 9.238 | 1.351 | 0 | 7.881 | 4.035 | 3.846 | 143 |
-| libevent/libevent (C) | `libevent_2` | `release-2.1.12-stable` | 2020-07-05 | `5df3037d1055` | 8 | 9.327 | 1.357 | 0 | 7.964 | 4.146 | 3.818 | 146 |
-| libevent/libevent (C) | `libevent_3` | `release-2.2.1-alpha` | 2023-05-21 | `fe9dc8f614db` | 8 | 10.698 | 1.543 | 0 | 9.149 | 4.727 | 4.422 | 177 |
+| libevent/libevent (C) | `libevent_1` | `release-2.1.10-stable` | 2019-05-26 | `64a25bcdf54a` | 8 | 9.238 | 1.351 | 0 | 7.877 | 4.032 | 3.845 | 143 |
+| libevent/libevent (C) | `libevent_2` | `release-2.1.12-stable` | 2020-07-05 | `5df3037d1055` | 8 | 9.327 | 1.357 | 0 | 7.958 | 4.142 | 3.816 | 146 |
+| libevent/libevent (C) | `libevent_3` | `release-2.2.1-alpha` | 2023-05-21 | `fe9dc8f614db` | 8 | 10.698 | 1.543 | 0 | 9.148 | 4.727 | 4.421 | 177 |
 | libevent/libevent (C) | `libevent_4` | `master` del 2025-02-03 | 2025-02-03 | `112421c8fa48` | 8 | 10.919 | 1.544 | 0 | 9.369 | 4.885 | 4.484 | 186 |
-| libevent/libevent (C) | `libevent_5` | `master` del 2026-08-29 | 2026-08-29 | `d82464a277d0` | 8 | 11.008 | 1.559 | 0 | 9.443 | 4.938 | 4.505 | 191 |
-| nanomsg/nng (C) | `nng_1` | v1.4.0 | 2021-02-07 | `d020adda8f03` | 22 | 7.805 | 1.865 | 0 | 5.906 | 3.838 | 2.068 | 422 |
-| nanomsg/nng (C) | `nng_2` | v1.6.0 | 2023-11-26 | `a6de76c0b1e0` | 22 | 7.879 | 1.884 | 1 | 5.991 | 3.899 | 2.092 | 468 |
-| nanomsg/nng (C) | `nng_3` | v1.8.0 | 2024-04-21 | `29b73962b939` | 22 | 7.990 | 1.903 | 0 | 6.087 | 3.926 | 2.161 | 505 |
-| nanomsg/nng (C) | `nng_4` | v1.10.0 | 2025-01-04 | `82b891248a2a` | 22 | 8.109 | 1.905 | 0 | 6.204 | 4.017 | 2.187 | 516 |
-| nanomsg/nng (C) | `nng_5` | v1.12.4 | 2026-08-30 | `d504cf08ae8c` | 22 | 8.130 | 1.905 | 0 | 6.225 | 4.032 | 2.193 | 520 |
-| **Total** | | | | | | **322.933** | **92.314** | **66** | **230.486** | **144.063** | **86.423** | **22.840** |
+| libevent/libevent (C) | `libevent_5` | `master` del 2026-08-29 | 2026-08-29 | `d82464a277d0` | 8 | 11.008 | 1.559 | 0 | 9.441 | 4.937 | 4.504 | 191 |
+| nanomsg/nng (C) | `nng_1` | v1.4.0 | 2021-02-07 | `d020adda8f03` | 22 | 7.805 | 1.865 | 0 | 5.891 | 3.829 | 2.062 | 422 |
+| nanomsg/nng (C) | `nng_2` | v1.6.0 | 2023-11-26 | `a6de76c0b1e0` | 22 | 7.879 | 1.884 | 1 | 5.983 | 3.893 | 2.090 | 468 |
+| nanomsg/nng (C) | `nng_3` | v1.8.0 | 2024-04-21 | `29b73962b939` | 22 | 7.990 | 1.903 | 0 | 6.077 | 3.922 | 2.155 | 505 |
+| nanomsg/nng (C) | `nng_4` | v1.10.0 | 2025-01-04 | `82b891248a2a` | 22 | 8.109 | 1.905 | 0 | 6.186 | 4.005 | 2.181 | 516 |
+| nanomsg/nng (C) | `nng_5` | v1.12.4 | 2026-08-30 | `d504cf08ae8c` | 22 | 8.130 | 1.905 | 0 | 6.211 | 4.026 | 2.185 | 520 |
+| **Total** | | | | | | **322.933** | **92.314** | **66** | **230.408** | **144.018** | **86.390** | **22.840** |
 
 `Candidatos` son los mutantes generados en líneas cubiertas;
 `Mutantes = Candidatos − No compilan − Fuera de presupuesto` (ver la
 sección 2), salvo en libevent y nng, donde además salen los mutantes que
-solo cubrían tests excluidos por inestables (67; §4, punto 9).
+solo cubrían tests excluidos por inestables (67; §4, punto 9) y los no
+deterministas (78; §4, punto 10).
 
 ### Versiones
 
@@ -396,10 +398,11 @@ Otros ficheros:
    `dataset_versions/verification.md`). La reejecución reaplica 20 mutantes
    KILLED y 20 SURVIVED por versión; en aws-c-common y libevent, 40 y 40, y
    en nng, 60 y 60, sobre la versión corregida del punto 9 (2.360 en
-   total). Todos se pudieron evaluar y todos reproducen su resultado. Como
-   aviso quedan 4 mutantes KILLED de nng que se reprodujeron, pero con
-   alguno de sus `KillingTests` que esa vez no falló (tests de red sensibles
-   a la carga; otro test sí repite el kill). En la generación anterior, 28
+   total). Todos se pudieron evaluar y todos reproducen su resultado; 2 de
+   ellos (nng 4) salieron después del dataset por no deterministas
+   (punto 10). En 4 mutantes KILLED de nng alguno de sus `KillingTests` no
+   falló esa vez, aunque otro test sí repitió el kill; esos pares también se
+   han quitado. En una generación anterior, 28
    de 1.959 no se pudieron evaluar porque un test que los cubría fallaba sin
    mutar en esa ejecución.
 7. **Código de 5 tests de libevent** (las cinco versiones): el extractor no
@@ -502,8 +505,9 @@ Otros ficheros:
    - **Mutantes no deterministas**: los que no tienen un resultado firme
      quedan en `raw/nondeterministic.csv`: KILLED sin ningún test que lo mate
      en todas sus repeticiones, o SURVIVED con algún test que lo mató en
-     alguna. Su `Status` es el de la mayoría. Son 11 en libevent (8 KILLED y
-     3 SURVIVED), 59 en nng (37 y 22) y ninguno en aws-c-common.
+     alguna. La reejecución da 11 en libevent (8 KILLED y 3 SURVIVED), 59 en
+     nng (37 y 22) y ninguno en aws-c-common. No forman parte del dataset
+     (punto 10).
    - **Mutantes juzgados dos veces** (nng): la reejecución se repartió en
      tandas por posición en la lista de mutantes, y al relanzar algunas
      tandas con listas distintas 4.665 mutantes de nng (112.696 pares) se
@@ -548,7 +552,52 @@ Otros ficheros:
      el `/tmp` propio, pasan las 5 veces con todos sus tests. Queda uno de
      libevent 2 que falla 1 o 2 de 5 veces con
      `dns/getaddrinfo_cancel_stress`, un test estable sin mutar: es el
-     mutante el que hace el test no determinista (§5).
+     mutante el que hace el test no determinista (sale del dataset,
+     punto 10).
+10. **Resultados que dependen del azar, fuera del dataset** (aws-c-common,
+   libevent y nng; postprocesado sin ejecutar nada nuevo,
+   `resultados_inestables_fuera_del_dataset` en `post_fixes` de
+   `meta.json`). El dataset da dos tipos de información, el `Status` de cada
+   mutante y qué tests lo matan y cuáles no, y en los dos se quita lo que
+   cambia de una ejecución a otra:
+   - **Mutantes**: los de `raw/nondeterministic.csv` no tienen fila en los
+     CSV. Son 78: 13 de libevent (8 KILLED y 5 SURVIVED) y 65 de nng (37 y
+     28). A los 70 de la reejecución de kills (punto 9) se suman 8 SURVIVED
+     con algún test que falló solo a veces en las otras pasadas: 7 de la
+     muestra de SURVIVED de §5 y uno de libevent 2 (el último caso del
+     punto 9).
+   - **Pares mutante–test**: un par es inestable si entre todas sus
+     ejecuciones con el mutante puesto hay algún `PASS` y algún
+     `FAIL`/`EXC`/`TIME`. Se registran en `raw/unstable_pairs.csv`
+     (`Project`, `Version`, `MutantNo`, `TestNo`, la lista en la que estaba,
+     sus ejecuciones en `rejudge.csv` y las de otras pasadas), y ese test se
+     quita de `Tests` y de `KillingTests` o `PassingTests` de ese mutante.
+     No se pasa de una lista a la otra.
+
+     | Proyecto | En `KillingTests` | En `PassingTests` | Total |
+     |---|---:|---:|---:|
+     | aws-c-common | 12 | 17 | 29 |
+     | libevent | 104 | 49 | 153 |
+     | nng | 1.291 | 555 | 1.846 |
+     | **Total** | **1.407** | **621** | **2.028** |
+
+     2.012 salen de `raw/rejudge.csv`; los otros 16 solo se ven con las
+     ejecuciones de la verificación (1: `nng.compat_bus` con el mutante 6007
+     de nng 5, dos `TIME` y un `PASS`), de la muestra de SURVIVED y de la
+     repetición de avisos (15). Un `TIME` cortado antes de lo que tarda ese
+     test en pasar no cuenta como resultado distinto: es un límite corto.
+   - El resto de mutantes conserva su `Status`: todos los KILLED mantienen al
+     menos un test sin ningún `PASS` en sus ejecuciones. `build_dataset` se
+     detiene si no es así. Aparte de las 78 filas menos, cambian las listas
+     de tests de 990 filas; las demás son idénticas a las de la generación
+     anterior, comparadas una a una.
+   - El raw (`mutants.log`, `covMap.csv`, `killMap.csv`, `kill.csv`,
+     `rejudge.csv`...) sigue siendo lo que se ejecutó, sin quitar nada:
+     para reconstruir los CSV desde él hay que aplicar esos dos ficheros,
+     como hace `pmt.build_dataset`. `pmt.verify_dataset` comprueba que
+     ningún mutante ni par registrado esté en los CSV, que no quede ningún
+     par mezclado de `rejudge.csv` sin registrar y que no falte ninguna
+     otra fila.
 
 Entorno: Ubuntu 26.04, GCC 15.2, CMake 4.2, Python 3.14, ejecución nativa
 (`builder4c/native/`) en un servidor compartido de 64 hilos, con `nice`. Cada
@@ -601,14 +650,11 @@ contando la ejecución añadida); 667 h de cómputo en total (detalle en
 - **Mutantes no deterministas**: en C/C++ un mutante puede provocar
   comportamiento indefinido (leer fuera de rango) o una carrera entre hilos y
   hacer fallar un test solo algunas veces. En aws-c-common, libevent y nng,
-  cuyos kills se reejecutaron (§4, punto 9), los que no dan un resultado
-  firme están en `raw/nondeterministic.csv` con el `Status` de la mayoría:
-  11 en libevent y 59 en nng (de unos 44.000 y 30.000), ninguno en
-  aws-c-common. Esa lista sale de reejecutar los kills: un mutante SURVIVED
-  cuyos tests pasaron en la generación no se volvió a ejecutar, así que puede
-  haber SURVIVED no deterministas que no estén en ella (al repetir 5 veces 42
-  mutantes con avisos de la verificación anterior apareció 1, en libevent 2,
-  con un test estable sin mutar). Para estimar cuántos, se tomó una muestra
+  los que se han detectado no están en el dataset (§4, punto 10): 13 de
+  libevent y 65 de nng, ninguno de aws-c-common. Pero solo se reejecutaron
+  los kills: un mutante SURVIVED cuyos tests pasaron en la generación no se
+  volvió a ejecutar, así que quedan SURVIVED no deterministas sin detectar.
+  Para estimar cuántos, se tomó una muestra
   al azar (semilla fija) de 100 SURVIVED por versión fuera de la lista, 500
   por proyecto, y se ejecutó 3 veces cada test que los cubre (≈151.000
   ejecuciones, límite de 60 s, aislamiento de red y `/tmp`); los pares con
@@ -625,8 +671,12 @@ contando la ejecución añadida); 667 h de cómputo en total (detalle en
   mismo mutante es KILLED en nng 1 y 2 y SURVIVED en 3–5). Fuera de ese
   recuento quedan un fallo de `ws empty host`, que también falla sin mutar
   (2 de 300), y un mutante de libevent 1 cuyo test tarda 100 s y pasa, que
-  es SURVIVED por el criterio de 180 s del punto 9. Los mutantes de la
-  muestra no se han cambiado en el dataset. En los demás proyectos el
+  es SURVIVED por el criterio de 180 s del punto 9. Los 6 mutantes
+  detectados en la muestra y el de `ws empty host` están entre los
+  excluidos. Lo mismo vale para los pares: los kills de mutantes con varios
+  `KillingTests` que fallaron en la primera repetición no siempre se
+  volvieron a ejecutar, así que puede quedar algún par inestable que no se
+  haya visto pasar. En los demás proyectos el
   `Status` es el observado en la ejecución; la reejecución de la
   verificación los señala como avisos.
 - **libevent, kills `TIME` con la alarma de 30 s**: el arnés de libevent
@@ -687,7 +737,17 @@ contando la ejecución añadida); 667 h de cómputo en total (detalle en
 
 ## 6. Cambios respecto a generaciones anteriores
 
-Respecto a la del 2026-12-12 (39 versiones de 8 proyectos, 230.553
+Respecto a la del 2026-12-21 (39 versiones de 8 proyectos, 230.486
+mutantes), sin ejecutar nada nuevo:
+
+- Salen del dataset los 78 mutantes no deterministas (13 de libevent y 65 de
+  nng; 45 estaban como KILLED y 33 como SURVIVED) y 2.028 pares
+  mutante–test inestables de aws-c-common, libevent y nng (§4, punto 10).
+  Las 24 versiones de los otros cinco proyectos no cambian.
+- Fichero nuevo `raw/unstable_pairs.csv`; `raw/nondeterministic.csv` pasa de
+  70 a 78 mutantes. El resto del raw no cambia.
+
+La del 2026-12-21, respecto a la del 2026-12-12 (39 versiones de 8 proyectos, 230.553
 mutantes), de la que se conservan sin cambios las 24 versiones de libyang,
 Catch2, cppcheck, fmt y SPIRV-Tools:
 
