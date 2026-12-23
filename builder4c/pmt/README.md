@@ -108,6 +108,11 @@ todas las columnas derivables coinciden al 100 %. Diferencias documentadas:
   solo tests que cubren las fuentes, solo mutantes en lineas cubiertas;
   `--max-mutants N` muestrea uniformemente N candidatos, `0` los procesa
   todos, que es lo que usan los proyectos con `versions.json`)
+- `merge_shards.py` — une las `k` partes de una version generada con
+  `--shard i/k` (cada parte, 1 de cada `k` candidatos, con su propio `--work`
+  y `--out`): renumera mutantes, empareja tests por nombre y suma los
+  contadores de `meta.json` (`shards`). Quita de todas las partes los tests de
+  `unstable_tests` (`tests_quitados_al_fusionar`)
 - `batch_projects.py` — batch sobre `projects_v1` (CMake/ctest + build
   instrumentado para cobertura; `--only`, `--project-budget`,
   `--max-mutants`, `--version`/`--all-versions`); ver `../GUIA_UBUNTU.md`
@@ -238,6 +243,14 @@ avisa y sigue sin aislamiento.
 sub-tests (`exclude_tests` solo mira nombres de ctest). En tinytest
 (libevent) la alarma propia de la suite, 30 s por caso, se alarga siempre
 por encima del limite del test (`--timeout`).
+
+Para abaratar cada mutante: `build_targets` limita ninja a los binarios de
+test que se usan (los demas tests se quitan con `exclude_tests`), util cuando
+una biblioteca basica la enlaza toda la suite (abseil-cpp: 27 de ~240), y
+`gtest_direct` ejecuta los casos gtest llamando al binario registrado en ctest
+con `GTEST_FILTER`, en su directorio y con su entorno, sin pasar por ctest.
+`verify_dataset` sigue reejecutando con ctest, asi que comprueba tambien que
+las dos vias dan el mismo veredicto.
 
 `pmt.test_source_map --relink [--expansion catch2 --expand-only ^RunTests$]`
 vuelve a enlazar un raw ya generado con el indice actual sin empeorar

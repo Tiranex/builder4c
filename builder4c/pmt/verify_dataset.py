@@ -127,6 +127,17 @@ def optional_csv(path: Path) -> List[Dict[str, str]]:
     return read_csv(path)[1] if path.is_file() else []
 
 
+def is_const_method(src_lines: str) -> bool:
+    """La firma (primeras lineas de SrcLines) es de un metodo `const`.
+
+    `Method` es `nombre(tipos)`, como en Major, y no recoge ese `const`: las
+    sobrecargas `begin()` y `begin() const` comparten nombre y son dos
+    funciones, cada una con su ventana.
+    """
+    sig = "\n".join(literal_list(src_lines) or []).partition("{")[0]
+    return re.match(r"\s*const\b", sig.rpartition(")")[2]) is not None
+
+
 def raw_id(raw_name: str) -> str:
     if raw_name.endswith("]") and "[" in raw_name:
         return raw_name[:-1].partition("[")[2]
@@ -288,7 +299,7 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
     file_cache: Dict[str, Optional[List[str]]] = {}
     seen_mutants = set()
     # una funcion -> una sola ventana (SrcMethodKey) por fichero
-    windows: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
+    windows: Dict[Tuple[str, str, bool], Set[str]] = defaultdict(set)
     init_checked: Set[str] = set()
     for r in rows:
         mid = f"{r['Class']}#{r['Count']}"
@@ -314,7 +325,8 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
             rep.error("operador_desconocido", mid)
         if r["Method"] != m["method"]:
             rep.error("Method_distinto_de_mutants_log", mid)
-        windows[(r["Class"], r["Method"])].add(r["SrcMethodKey"])
+        windows[(r["Class"], r["Method"], is_const_method(r["SrcLines"]))].add(
+            r["SrcMethodKey"])
         exp_kill = {name_by_no[t] for t in killed_by.get(no, set())}
         exp_pass = {name_by_no[t] for t in covered_by.get(no, set())} - exp_kill
         if not covered_by.get(no):
@@ -392,7 +404,7 @@ def verify_static(pdir: Path, repo: Optional[Path], projects: Optional[Path],
                         rep.error("ventana_en_lista_de_inicializacion",
                                   f"{r['SrcMethodKey']} ({r['Method']})")
 
-    for (cls, meth), keys in sorted(windows.items()):
+    for (cls, meth, _), keys in sorted(windows.items()):
         if len(keys) > 1:
             rep.error("metodo_con_varias_ventanas",
                       f"{cls}@{meth}: {', '.join(sorted(keys))}")

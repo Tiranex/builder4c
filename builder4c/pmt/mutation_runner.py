@@ -140,6 +140,16 @@ def classify_test_run(cmd: str, cwd: Path, timeout: int,
     return "FAIL"
 
 
+def parse_shard(text: str) -> Optional[Tuple[int, int]]:
+    """"2/3" -> (2, 3); "" -> None. ValueError si no es 1 <= i <= k."""
+    if not text:
+        return None
+    i, k = (int(x) for x in text.split("/"))
+    if not 1 <= i <= k:
+        raise ValueError(f"--shard {text}: debe cumplir 1 <= i <= k")
+    return i, k
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Mutacion estilo Major para C++")
     parser.add_argument("--config", required=True, help="ruta a mutation.json")
@@ -152,7 +162,12 @@ def main(argv=None) -> int:
                         help="generar solo estos operadores (p. ej. LOR,SOR,ORU); "
                              "por defecto todos. Sirve para ampliar una version ya "
                              "generada con operadores nuevos (ver pmt.append_raw)")
+    parser.add_argument("--shard", default="", metavar="i/k",
+                        help="procesar solo la parte i (1..k) de los candidatos, "
+                             "repartidos de uno en uno; las k partes se fusionan "
+                             "con pmt.merge_shards")
     args = parser.parse_args(argv)
+    shard = parse_shard(args.shard)
     only_ops = {o.strip().upper() for o in args.operators.split(",") if o.strip()}
 
     config_path = Path(args.config).resolve()
@@ -192,6 +207,9 @@ def main(argv=None) -> int:
     # port_isolation: cada ejecucion de test en su franja de puertos
     # (port_slots); los tests enteros se llaman con su comando registrado
     port_isolation = bool(config.get("port_isolation", False))
+    # gtest_direct: los casos gtest llaman al binario en vez de a ctest
+    gtest_direct = (bool(config.get("gtest_direct", False))
+                    and str(config.get("test_expansion", "")) == "gtest")
     expanded_ids: Set[str] = set()     # ids `<ctest>/<caso>` generados
     ctest_tests: Dict = {}
     t0 = time.time()
@@ -228,6 +246,14 @@ def main(argv=None) -> int:
             target = shlex.quote(f"^{re.escape(base)}$")
         else:
             target = base
+        if sub and gtest_direct:
+            # sin ctest: mismo binario, directorio y entorno, mucho menos
+            # coste por caso (~1.000 casos de milisegundos por mutante)
+            ct = ctest_tests[base]
+            return whole_test_command(
+                ct.command, ct.working_dir, [*ct.env, f"GTEST_FILTER={sub}"],
+                (limit_s + 2) if limit_s else timeout_s,
+                ctest_build_dir, coverage_build)
         prefix = env_prefix_for(test_name, test_expansion) if sub else ""
         cmd = template.format(test=target)
         if limit_s:
@@ -446,6 +472,9 @@ def main(argv=None) -> int:
                       for i in range(args.max_mutants)})
         candidates = [candidates[i] for i in idx]
         logger.info("muestreados %d candidatos", len(candidates))
+    if shard:
+        candidates = candidates[shard[0] - 1::shard[1]]
+        logger.info("parte %d/%d: %d candidatos", *shard, len(candidates))
     if args.deadline_s:
         # orden de proceso aleatorio (determinista): si el deadline corta la
         # fase, los mutantes procesados siguen repartidos por todos los
@@ -645,6 +674,7 @@ def main(argv=None) -> int:
         "max_mutants": args.max_mutants or None,
         "deadline_s": args.deadline_s or None,
         "operators": sorted(only_ops) or None,
+        "shard": args.shard or None,
         "candidates": len(candidates),
         "discarded_no_compile": discarded,
         "discarded_budget": discarded_budget,

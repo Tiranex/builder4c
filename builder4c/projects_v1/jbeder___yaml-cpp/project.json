@@ -1,0 +1,18 @@
+{
+  "homepage": "https://github.com/jbeder/yaml-cpp",
+  "language": null,
+  "main_repo": "https://github.com/jbeder/yaml-cpp",
+  "repo_name": "jbeder___yaml-cpp",
+  "env": [],
+  "before_install": [],
+  "c_compile": {
+    "build": "ninja",
+    "build_flags": [
+      "-DYAML_CPP_BUILD_TESTS=ON",
+      "-DYAML_CPP_BUILD_TOOLS=OFF"
+    ],
+    "test": "ctest",
+    "test_flags": [],
+    "clean": "git"
+  }
+}

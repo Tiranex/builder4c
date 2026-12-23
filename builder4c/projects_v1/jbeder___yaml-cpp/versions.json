@@ -1,0 +1,51 @@
+{
+  "_comment": "Releases 0.6.3, 0.7.0, 0.8.0 y 0.9.0 y un commit intermedio de master, con id correlativo por fecha. En 0.6.3 se ajusta el CMake de los tests (googletest 1.8.0 empotrado: version minima, -Werror, BUILD_BYPRODUCTS para ninja y ruta del binario en add_test); en 0.7.0, un aviso de GCC 15 en su googletest. No se toca el codigo de la biblioteca.",
+  "versions": [
+    {
+      "id": "1",
+      "commit": "9a3624205e8774953ef18f57067b3426c1c5ada6",
+      "date": "2019-09-25",
+      "label": "yaml-cpp-0.6.3",
+      "source": "release",
+      "overrides": {
+        "pre_configure": [
+          "sed -i 's#^\\tSOURCE_DIR \"${CMAKE_CURRENT_SOURCE_DIR}/gtest-1.8.0\"#\\tBUILD_BYPRODUCTS <INSTALL_DIR>/lib/libgmock.a\\n&#' test/CMakeLists.txt",
+          "sed -i 's/^cmake_minimum_required(VERSION 2.6.2)/cmake_minimum_required(VERSION 3.5)/' test/gtest-1.8.0/CMakeLists.txt test/gtest-1.8.0/googletest/CMakeLists.txt test/gtest-1.8.0/googlemock/CMakeLists.txt",
+          "sed -i 's/ -Werror//' test/gtest-1.8.0/googletest/cmake/internal_utils.cmake",
+          "sed -i 's#${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/run-tests#run-tests#' test/CMakeLists.txt"
+        ]
+      }
+    },
+    {
+      "id": "2",
+      "commit": "0579ae3d976091d7d664aa9d2527e0d0cff25763",
+      "date": "2021-07-10",
+      "label": "yaml-cpp-0.7.0",
+      "source": "release",
+      "overrides": {
+        "cxx_flags": "-include cstdint -Wno-error=maybe-uninitialized"
+      }
+    },
+    {
+      "id": "3",
+      "commit": "f7320141120f720aecc4c32be25586e7da9eb978",
+      "date": "2023-08-10",
+      "label": "0.8.0",
+      "source": "release"
+    },
+    {
+      "id": "4",
+      "commit": "73ef0060aaa1a9dc742c1d8a36fa336b35e94035",
+      "date": "2024-12-30",
+      "label": "master del 2024-12-30",
+      "source": "commit"
+    },
+    {
+      "id": "5",
+      "commit": "56e3bb550c91fd7005566f19c079cb7a503223cf",
+      "date": "2026-02-04",
+      "label": "yaml-cpp-0.9.0",
+      "source": "release"
+    }
+  ]
+}

@@ -346,7 +346,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
                     smoke: bool = False,
                     version: Optional[dict] = None,
                     probe_mutants: int = 0,
-                    operators: str = "") -> ProjectResult:
+                    operators: str = "", shard: str = "") -> ProjectResult:
     """Procesa un proyecto en una version. `version` es una entrada de
     versions.json; con None se usa el commit de project.json como version 1."""
     t0 = time.time()
@@ -393,7 +393,10 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     #   coverage_max_tests, coverage_deadline_s, test_expansion
     #   ("gtest"|"cmocka"|"catch2"|"cppcheck"|"nuts"|"tinytest"), expand_tests (regex: que tests ctest se
     #   expanden), exclude_tests (regex sobre nombres ctest),
-    #   unstable_tests ({id: motivo}, tests que fallan a veces sin mutar)
+    #   unstable_tests ({id: motivo}, tests que fallan a veces sin mutar),
+    #   gtest_direct (casos gtest llamando al binario, sin ctest),
+    #   build_targets (objetivos de ninja: solo los binarios de test que se
+    #   usan; los demas tests deben quedar fuera con exclude_tests)
     max_tests = int(overrides.get("max_tests", MAX_TESTS))
     max_mutants = int(overrides.get("max_mutants", max_mutants))
     mutant_budget = int(overrides.get("mutant_budget_s", MUTANT_BUDGET))
@@ -401,6 +404,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     cov_max_tests = int(overrides.get("coverage_max_tests", COVERAGE_MAX_TESTS))
     cov_deadline_cap = int(overrides.get("coverage_deadline_s", COVERAGE_DEADLINE))
     test_expansion = str(overrides.get("test_expansion", "") or "")
+    ninja_args = NINJA_JOBS + [str(t) for t in overrides.get("build_targets") or []]
     exclude_tests = str(overrides.get("exclude_tests", "") or "")
     net_isolation = bool(overrides.get("net_isolation", False))
     if net_isolation and not isolation_works():
@@ -500,7 +504,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     result.stage = "build"
     build_budget = int(min(BUILD_TIMEOUT, max(30, left())))
     try:
-        r = run(["ninja", "-C", str(build_dir)] + NINJA_JOBS, work, build_budget)
+        r = run(["ninja", "-C", str(build_dir)] + ninja_args, work, build_budget)
     except subprocess.TimeoutExpired:
         result.detail = f"timeout en build ({build_budget}s)"
         return result
@@ -556,11 +560,11 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
     try:
         r = run(cmd_cov, work, int(min(CONFIGURE_TIMEOUT, max(30, left()))))
         if r.returncode == 0:
-            r = run(["ninja", "-C", str(cov_build_dir)] + NINJA_JOBS, work, cov_budget)
+            r = run(["ninja", "-C", str(cov_build_dir)] + ninja_args, work, cov_budget)
         if r.returncode == 0:
             coverage_cfg = {
                 "mode": "gcov_json",
-                "build_cmd": " ".join(["ninja", "-C", str(cov_build_dir)] + NINJA_JOBS),
+                "build_cmd": " ".join(["ninja", "-C", str(cov_build_dir)] + ninja_args),
                 "run_test_cmd":
                     f"ctest --test-dir {cov_build_dir} --timeout {ctest_timeout} "
                     "-R {test}",
@@ -581,7 +585,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
         "project": short,
         "version": vid,
         "sources": sources,
-        "build_cmd": " ".join(["ninja", "-C", str(build_dir)] + NINJA_JOBS),
+        "build_cmd": " ".join(["ninja", "-C", str(build_dir)] + ninja_args),
         "list_tests_cmd":
             f"ctest --test-dir {build_dir} -N | "
             "sed -n 's/^ *Test *#[0-9]*: //p'",
@@ -610,6 +614,7 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
         "net_isolation": net_isolation,
         "host_network_tests": str(overrides.get("host_network_tests", "") or ""),
         "exclude_tests": exclude_tests,
+        "gtest_direct": bool(overrides.get("gtest_direct", False)),
         "unstable_tests": overrides.get("unstable_tests") or {},
         # texto de TRUE/FALSE en los mutantes (C sin <stdbool.h>: ["1", "0"])
         "bool_literals": overrides.get("bool_literals") or ["true", "false"],
@@ -650,7 +655,8 @@ def process_project(name: str, projects_dir: Path, work_root: Path,
                  "--out", str(raw_dir),
                  "--max-mutants", str(max_mutants),
                  "--deadline-s", str(mut_deadline)]
-                + (["--operators", operators] if operators else []),
+                + (["--operators", operators] if operators else [])
+                + (["--shard", shard] if shard else []),
                 cwd=pmt_cwd, stdout=log_fh, stderr=subprocess.STDOUT,
                 timeout=(mut_deadline + mutation_config["build_timeout_s"] * 2
                          + (cov_deadline if coverage_cfg else 0) + 600))
@@ -760,6 +766,9 @@ def main(argv=None) -> int:
                         help="sondeo: tests y cobertura completos, pero solo N "
                              "mutantes muestreados (tiempo por mutante, cobertura "
                              "real de los ficheros); prioridad sobre pmt_overrides")
+    parser.add_argument("--shard", default="", metavar="i/k",
+                        help="solo la parte i de k de los candidatos (cada parte "
+                             "con su propio --work y --out; ver pmt.merge_shards)")
     parser.add_argument("--operators", default="", metavar="OPS",
                         help="generar solo estos operadores (p. ej. LOR,SOR,ORU) para "
                              "ampliar versiones ya generadas; se fusionan despues "
@@ -817,7 +826,7 @@ def main(argv=None) -> int:
                                      max_mutants=args.max_mutants,
                                      smoke=args.smoke, version=version,
                                      probe_mutants=args.probe_mutants,
-                                     operators=args.operators)
+                                     operators=args.operators, shard=args.shard)
         except Exception as exc:  # noqa: BLE001 - el batch debe continuar
             result = ProjectResult(project=name,
                                    version=version["id"] if version else "1",

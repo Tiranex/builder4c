@@ -1,0 +1,79 @@
+{
+  "_comment": "Releases LTS separadas en el tiempo, con id correlativo por fecha. Las dos primeras necesitan subir cmake_minimum_required en la descarga de googletest (CMake 4 no admite < 3.5).",
+  "versions": [
+    {
+      "id": "1",
+      "commit": "997aaf3a28308eba1b9156aa35ab7bca9688e9f6",
+      "date": "2021-03-25",
+      "label": "20210324.0",
+      "source": "release",
+      "overrides": {
+        "cmake_flags": [
+          "-DCMAKE_CXX_FLAGS_DEBUG=-O0",
+          "-DABSL_GOOGLETEST_DOWNLOAD_URL=https://github.com/google/googletest/archive/refs/tags/release-1.11.0.zip"
+        ],
+        "pre_configure": [
+          "sed -i -E \"s/cmake_minimum_required\\(VERSION [0-9.]+\\)/cmake_minimum_required(VERSION 3.5)/\" CMake/Googletest/CMakeLists.txt.in"
+        ]
+      }
+    },
+    {
+      "id": "2",
+      "commit": "273292d1cfc0a94a65082ee350509af1d113344d",
+      "date": "2022-06-23",
+      "label": "20220623.0",
+      "source": "release",
+      "overrides": {
+        "cmake_flags": [
+          "-DCMAKE_CXX_FLAGS_DEBUG=-O0",
+          "-DABSL_GOOGLETEST_DOWNLOAD_URL=https://github.com/google/googletest/archive/refs/tags/release-1.12.1.zip"
+        ],
+        "pre_configure": [
+          "sed -i -E \"s/cmake_minimum_required\\(VERSION [0-9.]+\\)/cmake_minimum_required(VERSION 3.5)/\" CMake/Googletest/CMakeLists.txt.in"
+        ]
+      }
+    },
+    {
+      "id": "3",
+      "commit": "29bf8085f3bf17b84d30e34b3d7ff8248fda404e",
+      "date": "2023-08-07",
+      "label": "20230802.0",
+      "source": "release",
+      "overrides": {
+        "cmake_flags": [
+          "-DCMAKE_CXX_FLAGS_DEBUG=-O0",
+          "-DABSL_GOOGLETEST_DOWNLOAD_URL=https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip"
+        ],
+        "pre_configure": [
+          "sed -i -E \"s/cmake_minimum_required\\(VERSION [0-9.]+\\)/cmake_minimum_required(VERSION 3.5)/\" CMake/Googletest/CMakeLists.txt.in"
+        ]
+      }
+    },
+    {
+      "id": "4",
+      "commit": "4447c7562e3bc702ade25105912dce503f0c4010",
+      "date": "2024-08-01",
+      "label": "20240722.0",
+      "source": "release",
+      "overrides": {
+        "cmake_flags": [
+          "-DCMAKE_CXX_FLAGS_DEBUG=-O0",
+          "-DABSL_GOOGLETEST_DOWNLOAD_URL=https://github.com/google/googletest/archive/refs/tags/v1.15.2.zip"
+        ]
+      }
+    },
+    {
+      "id": "5",
+      "commit": "2065f4ded0558c6f89fee67c8e5228feb4eb960e",
+      "date": "2026-08-18",
+      "label": "20260817.0",
+      "source": "release",
+      "overrides": {
+        "cmake_flags": [
+          "-DCMAKE_CXX_FLAGS_DEBUG=-O0",
+          "-DABSL_GOOGLETEST_DOWNLOAD_URL=https://github.com/google/googletest/archive/refs/tags/v1.17.0.zip"
+        ]
+      }
+    }
+  ]
+}

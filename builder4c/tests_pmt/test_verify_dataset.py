@@ -97,5 +97,45 @@ class RepeatedRawEntries(unittest.TestCase):
         self.assertNotIn("test_repetido_en_testMap", rep.errors)
 
 
+class ConstOverloads(unittest.TestCase):
+    """`f()` y `f() const` son dos funciones; dos `f()` no const, un error."""
+
+    def ventanas(self, first, second):
+        src = (f"int Box::get(){first} {{\n    return a + 1;\n}}\n"
+               f"int Box::get(){second} {{\n    return a + 2;\n}}\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, pdir = Path(tmp) / "repo", Path(tmp) / "Demo_1"
+            raw = pdir / "raw"
+            (repo / "src").mkdir(parents=True)
+            raw.mkdir(parents=True)
+            (repo / "src" / "box.cpp").write_text(src, encoding="utf-8")
+            for name, text in {
+                "mutants.log":
+                    "1:AOR:+:-:src.box@Box::get():2:return a + 1; |==> return a - 1;\n"
+                    "2:AOR:+:-:src.box@Box::get():5:return a + 2; |==> return a - 2;\n",
+                "testMap.csv": "TestNo,TestName\n1,ctest.demo[t]\n",
+                "covMap.csv": "TestNo,MutantNo\n1,1\n1,2\n",
+                "killMap.csv": "TestNo,MutantNo,[FAIL | TIME | EXC]\n1,1,FAIL\n",
+                "kill.csv": "MutantNo,[FAIL | TIME | EXC | LIVE]\n1,FAIL\n2,LIVE\n",
+            }.items():
+                (raw / name).write_text(text, encoding="utf-8")
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(build_dataset.main([
+                    "--input", str(raw), "--project", "Demo", "--version", "1",
+                    "--language", "cpp", "--src-root", str(repo),
+                    "--keep-missing-source", "--out", str(pdir)]), 0)
+                rep = Report("Demo_1")
+                verify_static(pdir, repo, None, rep)
+        self.assertEqual(rep.stats["filas"], 2)
+        return rep.errors.get("metodo_con_varias_ventanas", 0)
+
+    def test_sobrecarga_const(self):
+        self.assertEqual(self.ventanas(" const", ""), 0)
+
+    def test_misma_firma_dos_veces(self):
+        self.assertEqual(self.ventanas("", ""), 1)
+        self.assertEqual(self.ventanas(" const", " const"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

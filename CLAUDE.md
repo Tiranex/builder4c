@@ -393,6 +393,36 @@ python3 -m pmt.merge_datasets --out out_batch_docker
       quitados (990). `verify_dataset` comprueba lo anterior y que no falte
       ninguna fila; las 39 OK (estática). `DATASET.md` §4.10. El v7 queda en
       `dataset_versions_2026-12-21.zip`.
+- [x] **abseil-cpp y yaml-cpp (2026-12-23)**, 5 versiones cada uno, generados
+      por partes (`--shard`, `pmt.merge_shards`) en el servidor: **77.189
+      mutantes** (abseil 58.538: 43.075 KILLED / 15.463 SURVIVED; yaml-cpp
+      18.651: 12.997 / 5.654). **Fuera del dataset publicado**, candidatos a
+      una entrega posterior; copia local en `builder4c/out_v9_cand/`. En
+      yaml-cpp 2, 3 y 4 se regeneró la parte 3: una reejecución de kills hecha
+      a la vez que la generación había hecho fallar la compilación en todas
+      las tandas y se descartaron mutantes válidos (nunca hacer las dos cosas
+      a la vez). Los 1.379 mutantes solo-`TIME` se repitieron con 60 s, hasta
+      4 tests por mutante y 1–3 ejecuciones: ninguno de los 4.557 pares pasa,
+      así que no cambia ningún `Status` ni hay pares inestables. Trampa: con
+      `ulimit -f` los tests que escriben sin fin salen FAIL/EXC en vez de
+      TIME (no copiar esos tipos al raw) y `ctest` deja un
+      `LastTest.log.tmp*` de 300 MB por corte; hay que borrarlos sobre la
+      marcha.
+- [x] **Seshat (PMT-NLC) cross-version sobre el dataset v8 (2026-12-23)**, los
+      8 proyectos, ~10,7 h de entrenamiento en la GPU del servidor (compartida).
+      Entrenamiento con todas las versiones menos las dos últimas, validación
+      con la penúltima, prueba con la última; parada tras 3 épocas sin mejorar.
+      F1 killed (todos los pares → solo los que no están en entrenamiento):
+      fmt 0,716 → 0,709; aws-c-common 0,946 → 0,860; SPIRV-Tools 0,833 → 0,678;
+      libevent 0,874 → 0,759; nng 0,909 → 0,815; Catch2 0,846 → 0,664; libyang
+      0,928 → 0,917; cppcheck 0,676 → 0,483 (media 0,841 → 0,736). Entre el 64
+      y el 94 % de los pares de prueba son idénticos a uno de entrenamiento
+      para lo que ve el modelo (fmt 9 %): dar siempre las dos cifras. La AUC
+      oficial usa predicciones binarias. Trampas del código `soda-multilang`:
+      `run.sh` fija `GPUID="2"` (entrena en CPU sin avisar si no existe) y la
+      GPU exige un PyTorch más nuevo que el recomendado. Scripts y resultados
+      en `builder4c/out_v8_seshat/` (fuera de git). Falta cross-project (los 8
+      pliegues están en `macros_c.py`, sin ejecutar).
 
 ## Resultados de la demo (Demo_1)
 
